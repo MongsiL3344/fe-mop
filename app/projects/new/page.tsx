@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { RequireLogin } from "@/components/require-login";
+import { TechStackPicker } from "@/components/tech-stack-picker";
 import { ErrorText, cardClass, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { MEETING_TYPE_LABEL, PURPOSE_LABEL, type MeetingType, type Project, type ProjectPurpose, type Tag } from "@/lib/types";
@@ -141,22 +142,7 @@ function NewProjectForm() {
           {techStackOptions.length === 0 ? (
             <p className="text-sm text-slate-400">등록된 기술 스택이 없어요 (관리자가 추가해야 해요)</p>
           ) : (
-            <div className="flex flex-wrap gap-2">
-              {techStackOptions.map((t) => {
-                const selected = techStackIds.includes(t.id);
-                return (
-                  <button
-                    type="button"
-                    key={t.id}
-                    onClick={() => toggleTechStack(t.id)}
-                    aria-pressed={selected}
-                    className={`rounded-full border px-3 py-1 text-sm transition ${selected ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-indigo-400"}`}
-                  >
-                    {t.name}
-                  </button>
-                );
-              })}
-            </div>
+            <TechStackPicker options={techStackOptions} selectedIds={techStackIds} max={MAX_TECH_STACKS} onToggle={toggleTechStack} />
           )}
         </fieldset>
 
