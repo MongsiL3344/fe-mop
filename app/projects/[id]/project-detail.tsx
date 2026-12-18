@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { RequireLogin } from "@/components/require-login";
-import { Chip, ErrorText, PageLoading, cardClass, primaryButtonClass } from "@/components/ui";
+import { Chip, ErrorText, PageLoading, cardClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { MEETING_TYPE_LABEL, PURPOSE_LABEL, type Project } from "@/lib/types";
+import { MEETING_TYPE_LABEL, PURPOSE_LABEL, formatDate, type Project, type RecruitmentPage, type RecruitmentSummary } from "@/lib/types";
 
 export function ProjectDetail() {
   const { id } = useParams<{ id: string }>();
@@ -22,11 +22,17 @@ function ProjectDetailContent({ id }: { id: string }) {
   const { me } = useAuth();
   const [project, setProject] = useState<Project | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 이 프로젝트의 열린 공고(프로젝트당 하나). undefined = 아직 불러오는 중, null = 없음
+  const [openRecruitment, setOpenRecruitment] = useState<RecruitmentSummary | null | undefined>(undefined);
 
   useEffect(() => {
     api<Project>(`/projects/${id}`)
       .then(setProject)
       .catch((err) => setError(errorMessage(err)));
+    // 최신순 첫 페이지에서 열린 공고를 찾는다. 실패해도 프로젝트 화면은 그대로 보여준다
+    api<RecruitmentPage>(`/recruitments?projectId=${id}`)
+      .then((page) => setOpenRecruitment(page.items.find((r) => r.closedAt === null) ?? null))
+      .catch(() => setOpenRecruitment(null));
   }, [id]);
 
   if (error)
@@ -67,15 +73,34 @@ function ProjectDetailContent({ id }: { id: string }) {
         )}
       </section>
 
-      {isLeader && (
+      {openRecruitment !== undefined && (openRecruitment || isLeader) && (
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-100 bg-indigo-50 p-6">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-lg font-bold text-indigo-950">팀원 모집</h2>
-            <p className="mt-1 text-sm text-indigo-900/70">모집 공고를 올려 함께할 팀원을 찾아보세요</p>
+            {openRecruitment ? (
+              <p className="mt-1 text-sm text-indigo-900/70">
+                모집 중인 공고 · <span className="font-semibold text-indigo-950">{openRecruitment.title}</span> ·{" "}
+                {formatDate(openRecruitment.createdAt)} 등록
+              </p>
+            ) : (
+              <p className="mt-1 text-sm text-indigo-900/70">모집 공고를 올려 함께할 팀원을 찾아보세요</p>
+            )}
           </div>
-          <Link href={`/projects/${project.id}/recruitments/new`} className={primaryButtonClass}>
-            공고 등록
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {openRecruitment && (
+              <Link href={`/recruitments/${openRecruitment.id}`} className={primaryButtonClass}>
+                공고 보기
+              </Link>
+            )}
+            {isLeader && (
+              <Link
+                href={`/projects/${project.id}/recruitments/new`}
+                className={openRecruitment ? secondaryButtonClass : primaryButtonClass}
+              >
+                {openRecruitment ? "새 공고로 바꾸기" : "공고 등록"}
+              </Link>
+            )}
+          </div>
         </section>
       )}
 

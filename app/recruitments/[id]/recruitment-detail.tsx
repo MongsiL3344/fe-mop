@@ -1,19 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Chip, ErrorText, PageLoading, cardClass } from "@/components/ui";
+import { RecruitmentForm, type RecruitmentFormValues } from "@/components/recruitment-form";
+import { Chip, ErrorText, PageLoading, cardClass, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { ApplyPanel } from "./apply-panel";
 import { useAuth } from "@/lib/auth";
-import { MEETING_TYPE_LABEL, PURPOSE_LABEL, formatDate, type Recruitment } from "@/lib/types";
+import { MEETING_TYPE_LABEL, PURPOSE_LABEL, formatDate, type Project, type ProjectPosition, type Recruitment } from "@/lib/types";
 
 // 공고 상세는 비로그인도 볼 수 있다
 export function RecruitmentDetail() {
   const { id } = useParams<{ id: string }>();
-  const { me } = useAuth();
+  const router = useRouter();
+  const { me, loading: authLoading } = useAuth();
   const [recruitment, setRecruitment] = useState<Recruitment | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 수정 중이면 프로젝트 포지션(정원 포함)을 들고 있다. 수정 폼에서 고를 포지션 목록
+  const [editPositions, setEditPositions] = useState<ProjectPosition[] | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   // 조회할 때마다 조회 수가 오르므로, 개발 모드(StrictMode)의 effect 두 번 실행으로 두 번 요청하지 않게 막는다
   const requestedId = useRef<string | null>(null);
 
@@ -41,9 +48,66 @@ export function RecruitmentDetail() {
   const closed = recruitment.closedAt !== null;
   const totalCount = recruitment.positions.reduce((sum, p) => sum + p.count, 0);
 
+  // 수정 폼을 열 때 프로젝트 포지션을 불러온다(공고에 없는 포지션도 새로 고를 수 있도록)
+  const startEdit = async () => {
+    setActionError(null);
+    setBusy(true);
+    try {
+      const detail = await api<Project>(`/projects/${project.id}`);
+      setEditPositions(detail.positions);
+    } catch (err) {
+      setActionError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onUpdate = async (values: RecruitmentFormValues) => {
+    const updated = await api<Recruitment>(`/recruitments/${recruitment.id}`, {
+      method: "PATCH",
+      body: JSON.stringify(values),
+    });
+    setRecruitment(updated);
+    setEditPositions(null);
+  };
+
+  const onDelete = async () => {
+    if (!window.confirm("공고를 삭제할까요? 삭제한 공고는 되돌릴 수 없어요.")) return;
+    setActionError(null);
+    setBusy(true);
+    try {
+      await api(`/recruitments/${recruitment.id}`, { method: "DELETE" });
+      router.push(`/projects/${project.id}`);
+    } catch (err) {
+      setActionError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <article className="space-y-6">
+        {editPositions ? (
+          <div className="space-y-3">
+            <h1 className="text-xl font-bold">공고 수정</h1>
+            <RecruitmentForm
+              projectPositions={editPositions}
+              initial={{
+                title: recruitment.title,
+                description: recruitment.description,
+                positions: recruitment.positions.map(({ projectPositionId, count }) => ({ projectPositionId, count })),
+              }}
+              submitLabel="수정 저장"
+              submittingLabel="저장 중..."
+              onSubmit={onUpdate}
+              cancel={
+                <button type="button" onClick={() => setEditPositions(null)} className={secondaryButtonClass}>
+                  취소
+                </button>
+              }
+            />
+          </div>
+        ) : (
         <section className={cardClass}>
           <div className="flex flex-wrap items-center gap-2">
             {closed ? <Chip tone="slate">모집 마감</Chip> : <Chip tone="emerald">모집 중</Chip>}
@@ -54,6 +118,12 @@ export function RecruitmentDetail() {
             <span>{project.leader.nickname}</span>
             <span>·</span>
             <span>{formatDate(recruitment.createdAt)} 등록</span>
+            {recruitment.editedAt && (
+              <>
+                <span>·</span>
+                <span className="font-medium text-amber-700">{formatDate(recruitment.editedAt)} 수정됨</span>
+              </>
+            )}
             <span>·</span>
             <span>조회 {recruitment.viewCount}</span>
           </div>
@@ -61,10 +131,30 @@ export function RecruitmentDetail() {
             <p className="mt-4 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">{formatDate(recruitment.closedAt)}에 마감된 공고예요.</p>
           )}
           <div className="mt-6 whitespace-pre-wrap break-words leading-7 text-slate-800">{recruitment.description}</div>
+          {isLeader && (
+            <div className="mt-8 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
+              <ErrorText message={actionError} />
+              {!closed && (
+                <button type="button" onClick={startEdit} disabled={busy} className={secondaryButtonClass}>
+                  수정
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onDelete}
+                disabled={busy}
+                className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+              >
+                삭제
+              </button>
+            </div>
+          )}
         </section>
+        )}
       </article>
 
       <aside className="space-y-6">
+        {!authLoading && !isLeader && <ApplyPanel recruitment={recruitment} me={me} />}
         <section className={cardClass}>
           <h2 className="font-bold">모집 포지션</h2>
           <p className="mt-1 text-xs text-slate-500">총 {totalCount}명 모집</p>

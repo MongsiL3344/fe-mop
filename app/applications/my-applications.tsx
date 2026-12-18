@@ -1,0 +1,126 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { RequireLogin } from "@/components/require-login";
+import { Chip, ErrorText, PageLoading, cardClass } from "@/components/ui";
+import { api, errorMessage } from "@/lib/api";
+import { APPLICATION_STATUS_LABEL, formatDate, type ApplicationStatus, type MyApplication } from "@/lib/types";
+
+const STATUS_TONE: Record<ApplicationStatus, "slate" | "indigo" | "emerald" | "amber"> = {
+  SUBMITTED: "indigo",
+  ACCEPTED: "emerald",
+  INACTIVE: "slate",
+  REPLACED: "slate",
+};
+
+export function MyApplications() {
+  return (
+    <RequireLogin>
+      <MyApplicationsContent />
+    </RequireLogin>
+  );
+}
+
+function MyApplicationsContent() {
+  const [items, setItems] = useState<MyApplication[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<{ items: MyApplication[] }>("/applications/me")
+      .then((res) => setItems(res.items))
+      .catch((err) => setError(errorMessage(err)));
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">내 지원 내역</h1>
+        <p className="mt-1 text-sm text-slate-500">내가 보낸 지원서를 최신순으로 모았어요</p>
+      </div>
+      {error ? (
+        <ErrorText message={error} />
+      ) : !items ? (
+        <PageLoading />
+      ) : items.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+          <p className="font-semibold text-slate-700">아직 지원한 공고가 없어요</p>
+          <Link href="/recruitments" className="mt-2 inline-block text-sm font-semibold text-indigo-600 hover:underline">
+            공고 찾으러 가기 →
+          </Link>
+        </div>
+      ) : (
+        <ul className="space-y-4">
+          {items.map((a) => (
+            <li key={a.id}>
+              <ApplicationItem application={a} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ApplicationItem({ application: a }: { application: MyApplication }) {
+  const { recruitment } = a;
+  const faded = a.status === "INACTIVE" || a.status === "REPLACED";
+
+  return (
+    <article className={`${cardClass} ${faded ? "opacity-75" : ""}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Chip tone={STATUS_TONE[a.status]}>{APPLICATION_STATUS_LABEL[a.status]}</Chip>
+        <Chip>{a.position.name}</Chip>
+        {a.status === "SUBMITTED" && a.editedAfterApply && <Chip tone="amber">지원 후 공고 수정됨</Chip>}
+        <span className="ml-auto text-xs text-slate-400">{formatDate(a.createdAt)} 지원</span>
+      </div>
+
+      {recruitment.deleted ? (
+        <h2 className="mt-3 text-lg font-bold text-slate-500">
+          {recruitment.title} <span className="text-sm font-medium">(삭제된 공고)</span>
+        </h2>
+      ) : (
+        <Link href={`/recruitments/${recruitment.id}`} className="mt-3 block text-lg font-bold hover:text-indigo-600">
+          {recruitment.title}
+        </Link>
+      )}
+      <p className="mt-0.5 text-sm text-slate-500">{recruitment.project.name}</p>
+
+      {a.status === "INACTIVE" && (
+        <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">
+          공고가 {recruitment.deleted ? "삭제" : "마감"}되어 더 이상 진행되지 않는 지원서예요.
+        </p>
+      )}
+      {a.canReapply && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+          <span>
+            {a.positionRemoved
+              ? `지원한 '${a.position.name}' 포지션이 모집에서 빠졌어요. 다른 포지션으로 다시 지원할 수 있어요.`
+              : "지원한 뒤 공고가 수정됐어요. 바뀐 내용을 확인하고 한 번 더 지원할 수 있어요."}
+          </span>
+          <Link href={`/recruitments/${recruitment.id}`} className="shrink-0 font-semibold text-amber-900 underline">
+            다시 지원하기
+          </Link>
+        </div>
+      )}
+
+      <details className="mt-4 group">
+        <summary className="cursor-pointer text-sm font-medium text-slate-600 hover:text-slate-900">내가 쓴 지원서 보기</summary>
+        <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 text-sm">
+          <p className="whitespace-pre-wrap break-words leading-6 text-slate-800">{a.introduction}</p>
+          {a.portfolioLinks.length > 0 && (
+            <ul className="space-y-1">
+              {a.portfolioLinks.map((link) => (
+                <li key={link}>
+                  <a href={link} target="_blank" rel="noopener noreferrer" className="break-all text-indigo-600 hover:underline">
+                    {link}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </details>
+    </article>
+  );
+}

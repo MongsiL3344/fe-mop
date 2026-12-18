@@ -46,6 +46,7 @@ export type Recruitment = {
   viewCount: number;
   bumpedAt: string;
   closedAt: string | null;
+  editedAt: string | null; // 마지막 수정 시각. null = 수정한 적 없음
   createdAt: string;
   updatedAt: string;
   project: {
@@ -61,5 +62,49 @@ export type Recruitment = {
   positions: RecruitmentPosition[];
 };
 
+// 공고 목록의 한 항목. 본문은 없고 프로젝트는 요약만
+export type RecruitmentSummary = Pick<Recruitment, "id" | "title" | "viewCount" | "bumpedAt" | "closedAt" | "editedAt" | "createdAt" | "positions"> & {
+  project: Pick<Recruitment["project"], "id" | "name" | "duration" | "meetingType" | "purpose" | "leader">;
+};
+
+export type RecruitmentPage = { items: RecruitmentSummary[]; page: number; pageSize: number; total: number };
+
 // 날짜를 "2026. 12. 18." 형태로
 export const formatDate = (iso: string) => new Date(iso).toLocaleDateString("ko-KR");
+
+export type ApplicationStatus = "SUBMITTED" | "ACCEPTED" | "INACTIVE" | "REPLACED";
+
+export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
+  SUBMITTED: "검토 중",
+  ACCEPTED: "합격",
+  INACTIVE: "마감됨",
+  REPLACED: "새 지원서로 대체됨",
+};
+
+// 내 지원 내역의 한 항목(지원서 제출 응답도 같은 형태)
+export type MyApplication = {
+  id: string;
+  introduction: string;
+  portfolioLinks: string[];
+  status: ApplicationStatus;
+  acceptedAt: string | null;
+  createdAt: string;
+  position: { projectPositionId: string; name: string };
+  recruitment: {
+    id: string;
+    title: string;
+    closedAt: string | null;
+    editedAt: string | null;
+    deleted: boolean;
+    project: { id: string; name: string };
+  };
+  editedAfterApply: boolean; // 지원한 뒤 공고가 수정됨
+  positionRemoved: boolean; // 지원한 포지션이 공고에서 빠짐
+  canReapply: boolean; // 한 번 더 지원할 수 있음
+};
+
+export type Notification = { id: string; content: string; readAt: string | null; createdAt: string };
+
+// 날짜와 시각을 "2026. 12. 18. 오후 7:30" 형태로
+export const formatDateTime = (iso: string) =>
+  new Date(iso).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
