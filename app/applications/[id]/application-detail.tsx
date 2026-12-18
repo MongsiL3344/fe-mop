@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { OfferActions } from "@/components/offer-actions";
 import { RequireLogin } from "@/components/require-login";
 import { Chip, ErrorText, PageLoading, cardClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -24,11 +25,14 @@ function ApplicationDetailContent({ id }: { id: string }) {
   const [application, setApplication] = useState<ApplicationDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // 합류 제안에 응답하면 다시 불러와 바뀐 상태를 보여 준다
+  const [version, setVersion] = useState(0);
+
   useEffect(() => {
     api<ApplicationDetail>(`/applications/${id}`)
       .then(setApplication)
       .catch((err) => setError(errorMessage(err)));
-  }, [id]);
+  }, [id, version]);
 
   if (error)
     return (
@@ -72,6 +76,13 @@ function ApplicationDetailContent({ id }: { id: string }) {
               <span className="ml-2 text-base font-medium text-slate-500">님의 지원서</span>
             </h1>
             <p className="mt-1 text-sm text-slate-500">{formatDateTime(application.createdAt)} 제출</p>
+            {isApplicant && application.status === "OFFERED" && application.offerExpiresAt && (
+              <OfferActions
+                applicationId={application.id}
+                offerExpiresAt={application.offerExpiresAt}
+                onResponded={() => setVersion((v) => v + 1)}
+              />
+            )}
             {application.positionRemoved && (
               <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 지원한 &lsquo;{application.position.name}&rsquo; 포지션이 공고 수정으로 모집에서 빠졌어요.

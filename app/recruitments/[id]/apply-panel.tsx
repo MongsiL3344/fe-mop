@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { OfferActions } from "@/components/offer-actions";
 import { ErrorText, cardClass, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { formatDate, formatDateTime, type ApplicationStatus, type Me, type MyApplication, type Recruitment } from "@/lib/types";
+import { formatDate, type ApplicationStatus, type Me, type MyApplication, type Recruitment } from "@/lib/types";
 
 // 지원 패널 제목. 없는 상태(대체됨·비활성)는 "지원했던 공고"
 const STATUS_TITLE: Partial<Record<ApplicationStatus, string>> = {
@@ -13,6 +14,8 @@ const STATUS_TITLE: Partial<Record<ApplicationStatus, string>> = {
   WAITLISTED: "예비 합격",
   REJECTED: "이번에는 함께하지 못하게 됐어요",
   ACCEPTED: "팀원으로 합류했어요",
+  DECLINED: "합류 제안을 거절했어요",
+  EXPIRED: "응답 기한이 지났어요",
 };
 
 const INTRODUCTION_MAX = 2000;
@@ -99,9 +102,15 @@ function ApplyPanelContent({ recruitment }: { recruitment: Recruitment }) {
             </p>
           </div>
           {latest.status === "OFFERED" && latest.offerExpiresAt && (
-            <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900">
-              합류 제안이 도착했어요. {formatDateTime(latest.offerExpiresAt)}까지 응답할 수 있어요.
-            </p>
+            <OfferActions applicationId={latest.id} offerExpiresAt={latest.offerExpiresAt} onResponded={setLatest} />
+          )}
+          {latest.status === "ACCEPTED" && (
+            <Link
+              href={`/projects/${latest.recruitment.project.id}`}
+              className={`${primaryButtonClass} mt-3 block w-full text-center`}
+            >
+              프로젝트로 가기
+            </Link>
           )}
           {latest.status === "WAITLISTED" && (
             <p className="mt-3 text-sm text-amber-800">앞선 합격자가 제안을 거절하면 차례가 와요.</p>

@@ -73,9 +73,11 @@ function ApplicationsTableContent({ recruitmentId }: { recruitmentId: string }) 
 
       {confirmed && recruitment.selectionConfirmedAt && (
         <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          {formatDateTime(recruitment.selectionConfirmedAt)}에 선발을 확정했어요. 합격자에게 합류 제안을 보냈고, 응답을 기다리고 있어요.
+          {formatDateTime(recruitment.selectionConfirmedAt)}에 선발을 확정했어요. 합격자가 거절하거나 24시간 안에 응답하지 않으면
+          다음 예비 합격자에게 차례가 넘어가요. 모든 포지션이 정해지면 공고가 자동으로 마감돼요.
         </p>
       )}
+      {confirmed && <SelectionProgress data={data} />}
 
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
@@ -94,6 +96,33 @@ function ApplicationsTableContent({ recruitmentId }: { recruitmentId: string }) 
         <ApplicationRows data={data} />
       )}
     </div>
+  );
+}
+
+// 선발 진행 현황: 포지션별 합류 인원과 응답 대기·예비 인원
+function SelectionProgress({ data }: { data: RecruitmentApplications }) {
+  const { recruitment, items } = data;
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2" aria-label="포지션별 합류 현황">
+      {recruitment.positions.map((p) => {
+        const rows = items.filter((i) => i.position.projectPositionId === p.projectPositionId);
+        const count = (status: string) => rows.filter((i) => i.status === status).length;
+        const joined = count("ACCEPTED");
+        return (
+          <li key={p.projectPositionId} className={`${cardClass} p-4`}>
+            <div className="flex items-baseline justify-between">
+              <span className="font-semibold">{p.name}</span>
+              <span className="text-sm text-slate-600">
+                합류 <b className={joined >= p.count ? "text-emerald-700" : "text-slate-900"}>{joined}</b>/{p.count}명
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              {joined >= p.count ? "모집 완료" : `응답 대기 ${count("OFFERED")}명 · 예비 ${count("WAITLISTED")}명`}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

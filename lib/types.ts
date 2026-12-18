@@ -73,7 +73,16 @@ export type RecruitmentPage = { items: RecruitmentSummary[]; page: number; pageS
 // 날짜를 "2026. 12. 18." 형태로
 export const formatDate = (iso: string) => new Date(iso).toLocaleDateString("ko-KR");
 
-export type ApplicationStatus = "SUBMITTED" | "OFFERED" | "WAITLISTED" | "REJECTED" | "ACCEPTED" | "INACTIVE" | "REPLACED";
+export type ApplicationStatus =
+  | "SUBMITTED"
+  | "OFFERED"
+  | "WAITLISTED"
+  | "REJECTED"
+  | "ACCEPTED"
+  | "DECLINED"
+  | "EXPIRED"
+  | "INACTIVE"
+  | "REPLACED";
 
 export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
   SUBMITTED: "검토 중",
@@ -81,6 +90,8 @@ export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
   WAITLISTED: "예비",
   REJECTED: "탈락",
   ACCEPTED: "팀원 합류",
+  DECLINED: "합류 거절",
+  EXPIRED: "기한 지남",
   INACTIVE: "탈락", // 공고가 마감됨. 공고가 삭제된 경우 화면에서 "취소됨"으로 보여준다
   REPLACED: "새 지원서로 대체됨",
 };
@@ -198,6 +209,18 @@ export const APPLICATION_STATUS_TONE: Record<ApplicationStatus, "slate" | "indig
   WAITLISTED: "amber",
   REJECTED: "slate",
   ACCEPTED: "emerald",
+  DECLINED: "slate",
+  EXPIRED: "slate",
   INACTIVE: "slate",
   REPLACED: "slate",
+};
+
+// 프로젝트 팀원(GET /projects/:id/members). 팀장 먼저, 그다음 합류 순
+export type ProjectMemberItem = {
+  id: string;
+  nickname: string;
+  deleted: boolean;
+  role: "LEADER" | "MEMBER";
+  position: { projectPositionId: string; name: string } | null;
+  joinedAt: string;
 };

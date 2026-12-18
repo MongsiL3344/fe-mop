@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { OfferActions } from "@/components/offer-actions";
 import { RequireLogin } from "@/components/require-login";
 import { Chip, ErrorText, PageLoading, cardClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -52,7 +53,10 @@ function MyApplicationsContent() {
         <ul className="space-y-4">
           {items.map((a) => (
             <li key={a.id}>
-              <ApplicationItem application={a} />
+              <ApplicationItem
+                application={a}
+                onChange={(next) => setItems((current) => current?.map((item) => (item.id === next.id ? next : item)) ?? null)}
+              />
             </li>
           ))}
         </ul>
@@ -61,9 +65,9 @@ function MyApplicationsContent() {
   );
 }
 
-function ApplicationItem({ application: a }: { application: MyApplication }) {
+function ApplicationItem({ application: a, onChange }: { application: MyApplication; onChange: (next: MyApplication) => void }) {
   const { recruitment } = a;
-  const faded = a.status === "INACTIVE" || a.status === "REPLACED" || a.status === "REJECTED";
+  const faded = ["INACTIVE", "REPLACED", "REJECTED", "DECLINED", "EXPIRED"].includes(a.status);
 
   return (
     <article className={`${cardClass} ${faded ? "opacity-75" : ""}`}>
@@ -91,8 +95,22 @@ function ApplicationItem({ application: a }: { application: MyApplication }) {
         </p>
       )}
       {a.status === "OFFERED" && a.offerExpiresAt && (
-        <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900">
-          합격했어요! 합류 제안이 도착했어요. {formatDateTime(a.offerExpiresAt)}까지 응답할 수 있어요.
+        <OfferActions applicationId={a.id} offerExpiresAt={a.offerExpiresAt} onResponded={onChange} />
+      )}
+      {a.status === "ACCEPTED" && (
+        <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          팀에 합류했어요{a.acceptedAt && ` (${formatDateTime(a.acceptedAt)})`}.{" "}
+          <Link href={`/projects/${recruitment.project.id}`} className="font-semibold underline">
+            프로젝트로 가기 →
+          </Link>
+        </p>
+      )}
+      {a.status === "DECLINED" && (
+        <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">합류 제안을 거절했어요.</p>
+      )}
+      {a.status === "EXPIRED" && (
+        <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">
+          응답 기한이 지나 다음 지원자에게 차례가 넘어갔어요.
         </p>
       )}
       {a.status === "WAITLISTED" && (
