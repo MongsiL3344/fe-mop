@@ -5,14 +5,13 @@ import { useEffect, useState } from "react";
 import { RequireLogin } from "@/components/require-login";
 import { Chip, ErrorText, PageLoading, cardClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { APPLICATION_STATUS_LABEL, formatDate, type ApplicationStatus, type MyApplication } from "@/lib/types";
-
-const STATUS_TONE: Record<ApplicationStatus, "slate" | "indigo" | "emerald" | "amber"> = {
-  SUBMITTED: "indigo",
-  ACCEPTED: "emerald",
-  INACTIVE: "slate",
-  REPLACED: "slate",
-};
+import {
+  APPLICATION_STATUS_TONE,
+  applicationStatusText,
+  formatDate,
+  formatDateTime,
+  type MyApplication,
+} from "@/lib/types";
 
 export function MyApplications() {
   return (
@@ -64,14 +63,12 @@ function MyApplicationsContent() {
 
 function ApplicationItem({ application: a }: { application: MyApplication }) {
   const { recruitment } = a;
-  const faded = a.status === "INACTIVE" || a.status === "REPLACED";
+  const faded = a.status === "INACTIVE" || a.status === "REPLACED" || a.status === "REJECTED";
 
   return (
     <article className={`${cardClass} ${faded ? "opacity-75" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <Chip tone={STATUS_TONE[a.status]}>
-          {a.status === "INACTIVE" && recruitment.deleted ? "취소됨" : APPLICATION_STATUS_LABEL[a.status]}
-        </Chip>
+        <Chip tone={APPLICATION_STATUS_TONE[a.status]}>{applicationStatusText(a)}</Chip>
         <Chip>{a.position.name}</Chip>
         {a.status === "SUBMITTED" && a.editedAfterApply && <Chip tone="amber">지원 후 공고 수정됨</Chip>}
         <span className="ml-auto text-xs text-slate-400">{formatDate(a.createdAt)} 지원</span>
@@ -92,6 +89,19 @@ function ApplicationItem({ application: a }: { application: MyApplication }) {
         <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">
           {recruitment.deleted ? "공고가 취소되어 더 이상 진행되지 않는 지원서예요." : "공고가 마감되어 탈락 처리된 지원서예요."}
         </p>
+      )}
+      {a.status === "OFFERED" && a.offerExpiresAt && (
+        <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900">
+          합격했어요! 합류 제안이 도착했어요. {formatDateTime(a.offerExpiresAt)}까지 응답할 수 있어요.
+        </p>
+      )}
+      {a.status === "WAITLISTED" && (
+        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          예비 {a.waitlistRank}번이에요. 앞선 합격자가 제안을 거절하면 차례가 와요.
+        </p>
+      )}
+      {a.status === "REJECTED" && (
+        <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">아쉽게도 이번 선발에서는 함께하지 못하게 됐어요.</p>
       )}
       {a.canReapply && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">

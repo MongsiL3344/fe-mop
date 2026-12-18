@@ -7,7 +7,7 @@ import { RequireLogin } from "@/components/require-login";
 import { Chip, ErrorText, PageLoading, cardClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { APPLICATION_STATUS_LABEL, formatDateTime, type ApplicationDetail } from "@/lib/types";
+import { APPLICATION_STATUS_TONE, applicationStatusText, formatDateTime, type ApplicationDetail } from "@/lib/types";
 
 export function ApplicationDetailView() {
   const { id } = useParams<{ id: string }>();
@@ -43,8 +43,7 @@ function ApplicationDetailContent({ id }: { id: string }) {
 
   const { applicant, recruitment } = application;
   const isApplicant = me?.id === applicant.id;
-  const statusLabel =
-    application.status === "INACTIVE" && recruitment.deleted ? "취소됨" : APPLICATION_STATUS_LABEL[application.status];
+  const statusLabel = applicationStatusText({ ...application, recruitment });
   const back = isApplicant
     ? { href: "/applications", label: "내 지원 내역" }
     : { href: `/recruitments/${recruitment.id}/applications`, label: "지원서 목록" };
@@ -59,9 +58,7 @@ function ApplicationDetailContent({ id }: { id: string }) {
         <div className="space-y-6">
           <section className={cardClass}>
             <div className="flex flex-wrap items-center gap-2">
-              <Chip tone={application.status === "SUBMITTED" ? "indigo" : application.status === "ACCEPTED" ? "emerald" : "slate"}>
-                {statusLabel}
-              </Chip>
+              <Chip tone={APPLICATION_STATUS_TONE[application.status]}>{statusLabel}</Chip>
               <Chip>{application.position.name}</Chip>
               {application.reapplied && <Chip tone="amber">재지원</Chip>}
               {application.editPhase && (

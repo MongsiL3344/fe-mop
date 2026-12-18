@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { RecruitmentStatusChip } from "@/components/recruitment-status-chip";
 import { RecruitmentForm, type RecruitmentFormValues } from "@/components/recruitment-form";
 import { Chip, ErrorText, PageLoading, cardClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -46,6 +47,8 @@ export function RecruitmentDetail() {
   const { project } = recruitment;
   const isLeader = me?.id === project.leader.id;
   const closed = recruitment.closedAt !== null;
+  // 선발을 확정한 뒤 마감 전: 새 지원·수정·삭제를 받지 않는다
+  const selecting = !closed && recruitment.selectionConfirmedAt !== null;
   const totalCount = recruitment.positions.reduce((sum, p) => sum + p.count, 0);
 
   // 수정 폼을 열 때 프로젝트 포지션을 불러온다(공고에 없는 포지션도 새로 고를 수 있도록)
@@ -110,7 +113,7 @@ export function RecruitmentDetail() {
         ) : (
         <section className={cardClass}>
           <div className="flex flex-wrap items-center gap-2">
-            {closed ? <Chip tone="slate">모집 마감</Chip> : <Chip tone="emerald">모집 중</Chip>}
+            <RecruitmentStatusChip recruitment={recruitment} />
             {isLeader && <Chip tone="indigo">내 공고</Chip>}
           </div>
           <h1 className="mt-3 text-2xl font-bold leading-snug">{recruitment.title}</h1>
@@ -130,6 +133,11 @@ export function RecruitmentDetail() {
           {recruitment.closedAt && (
             <p className="mt-4 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">{formatDate(recruitment.closedAt)}에 마감된 공고예요.</p>
           )}
+          {selecting && (
+            <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              선발이 진행 중이라 지원을 받지 않아요. 합격자의 합류 응답을 기다리고 있어요.
+            </p>
+          )}
           <div className="mt-6 whitespace-pre-wrap break-words leading-7 text-slate-800">{recruitment.description}</div>
           {isLeader && (
             <div className="mt-8 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
@@ -139,19 +147,21 @@ export function RecruitmentDetail() {
                   지원서 보기
                 </Link>
               )}
-              {!closed && (
+              {!closed && !selecting && (
                 <button type="button" onClick={startEdit} disabled={busy} className={secondaryButtonClass}>
                   수정
                 </button>
               )}
-              <button
-                type="button"
-                onClick={onDelete}
-                disabled={busy}
-                className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
-              >
-                삭제
-              </button>
+              {!selecting && (
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  disabled={busy}
+                  className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                >
+                  삭제
+                </button>
+              )}
             </div>
           )}
         </section>

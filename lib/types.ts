@@ -46,6 +46,7 @@ export type Recruitment = {
   viewCount: number;
   bumpedAt: string;
   closedAt: string | null;
+  selectionConfirmedAt: string | null; // 선발 확정 시각. 있으면 선발 진행 중(새 지원·수정·삭제 불가)
   editedAt: string | null; // 마지막 수정 시각. null = 수정한 적 없음
   createdAt: string;
   updatedAt: string;
@@ -63,7 +64,7 @@ export type Recruitment = {
 };
 
 // 공고 목록의 한 항목. 본문은 없고 프로젝트는 요약만
-export type RecruitmentSummary = Pick<Recruitment, "id" | "title" | "viewCount" | "bumpedAt" | "closedAt" | "editedAt" | "createdAt" | "positions"> & {
+export type RecruitmentSummary = Pick<Recruitment, "id" | "title" | "viewCount" | "bumpedAt" | "closedAt" | "selectionConfirmedAt" | "editedAt" | "createdAt" | "positions"> & {
   project: Pick<Recruitment["project"], "id" | "name" | "duration" | "meetingType" | "purpose" | "leader">;
 };
 
@@ -72,11 +73,14 @@ export type RecruitmentPage = { items: RecruitmentSummary[]; page: number; pageS
 // 날짜를 "2026. 12. 18." 형태로
 export const formatDate = (iso: string) => new Date(iso).toLocaleDateString("ko-KR");
 
-export type ApplicationStatus = "SUBMITTED" | "ACCEPTED" | "INACTIVE" | "REPLACED";
+export type ApplicationStatus = "SUBMITTED" | "OFFERED" | "WAITLISTED" | "REJECTED" | "ACCEPTED" | "INACTIVE" | "REPLACED";
 
 export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
   SUBMITTED: "검토 중",
-  ACCEPTED: "합격",
+  OFFERED: "합격 · 응답 대기",
+  WAITLISTED: "예비",
+  REJECTED: "탈락",
+  ACCEPTED: "팀원 합류",
   INACTIVE: "탈락", // 공고가 마감됨. 공고가 삭제된 경우 화면에서 "취소됨"으로 보여준다
   REPLACED: "새 지원서로 대체됨",
 };
@@ -87,6 +91,9 @@ export type MyApplication = {
   introduction: string;
   portfolioLinks: string[];
   status: ApplicationStatus;
+  waitlistRank: number | null; // 예비 번호(WAITLISTED일 때)
+  offeredAt: string | null;
+  offerExpiresAt: string | null; // 합류 제안 응답 기한
   acceptedAt: string | null;
   createdAt: string;
   position: { projectPositionId: string; name: string };
@@ -94,6 +101,7 @@ export type MyApplication = {
     id: string;
     title: string;
     closedAt: string | null;
+    selectionConfirmedAt: string | null;
     editedAt: string | null;
     deleted: boolean;
     project: { id: string; name: string };
@@ -116,6 +124,8 @@ export type EditPhase = "AFTER" | "BEFORE" | null;
 export type RecruitmentApplicationRow = {
   id: string;
   status: ApplicationStatus;
+  waitlistRank: number | null;
+  offerExpiresAt: string | null;
   createdAt: string;
   applicant: { id: string; nickname: string; deleted: boolean };
   position: { projectPositionId: string; name: string };
@@ -125,7 +135,13 @@ export type RecruitmentApplicationRow = {
 };
 
 export type RecruitmentApplications = {
-  recruitment: { id: string; title: string; editedAt: string | null };
+  recruitment: {
+    id: string;
+    title: string;
+    editedAt: string | null;
+    selectionConfirmedAt: string | null;
+    positions: RecruitmentPosition[];
+  };
   items: RecruitmentApplicationRow[];
 };
 
@@ -144,10 +160,11 @@ export type ApplicationDetail = Omit<MyApplication, "editedAfterApply" | "canRea
   reapplied: boolean;
 };
 
-export type MyRecruitmentStatus = "OPEN" | "CLOSED" | "CANCELED";
+export type MyRecruitmentStatus = "OPEN" | "SELECTING" | "CLOSED" | "CANCELED";
 
 export const MY_RECRUITMENT_STATUS_LABEL: Record<MyRecruitmentStatus, string> = {
   OPEN: "모집 중",
+  SELECTING: "선발 중",
   CLOSED: "마감",
   CANCELED: "취소됨",
 };
@@ -158,7 +175,29 @@ export type MyRecruitment = {
   title: string;
   createdAt: string;
   closedAt: string | null;
+  selectionConfirmedAt: string | null;
   deletedAt: string | null;
   project: { id: string; name: string };
   status: MyRecruitmentStatus;
+};
+
+// 지원서 상태 문구. 예비는 번호를 붙이고, 공고가 삭제돼 비활성이 된 지원서는 "취소됨"
+export const applicationStatusText = (a: {
+  status: ApplicationStatus;
+  waitlistRank: number | null;
+  recruitment?: { deleted: boolean };
+}) => {
+  if (a.status === "WAITLISTED" && a.waitlistRank !== null) return `예비 ${a.waitlistRank}번`;
+  if (a.status === "INACTIVE" && a.recruitment?.deleted) return "취소됨";
+  return APPLICATION_STATUS_LABEL[a.status];
+};
+
+export const APPLICATION_STATUS_TONE: Record<ApplicationStatus, "slate" | "indigo" | "emerald" | "amber"> = {
+  SUBMITTED: "indigo",
+  OFFERED: "emerald",
+  WAITLISTED: "amber",
+  REJECTED: "slate",
+  ACCEPTED: "emerald",
+  INACTIVE: "slate",
+  REPLACED: "slate",
 };

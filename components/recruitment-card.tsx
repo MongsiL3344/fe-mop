@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RecruitmentStatusChip } from "@/components/recruitment-status-chip";
 import { Chip, cardClass } from "@/components/ui";
 import { MEETING_TYPE_LABEL, PURPOSE_LABEL, formatDate, type RecruitmentSummary } from "@/lib/types";
 
@@ -14,7 +15,7 @@ export function RecruitmentCard({ recruitment }: { recruitment: RecruitmentSumma
       className={`${cardClass} block transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md ${closed ? "opacity-70" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        {closed ? <Chip tone="slate">모집 마감</Chip> : <Chip tone="emerald">모집 중</Chip>}
+        <RecruitmentStatusChip recruitment={recruitment} />
         <Chip tone="indigo">{PURPOSE_LABEL[project.purpose]}</Chip>
         <span className="ml-auto text-xs text-slate-400">{formatDate(recruitment.bumpedAt)}</span>
       </div>

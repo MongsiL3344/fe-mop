@@ -79,7 +79,7 @@ function ProjectDetailContent({ id }: { id: string }) {
             <h2 className="text-lg font-bold text-indigo-950">팀원 모집</h2>
             {openRecruitment ? (
               <p className="mt-1 text-sm text-indigo-900/70">
-                모집 중인 공고 · <span className="font-semibold text-indigo-950">{openRecruitment.title}</span> ·{" "}
+                {openRecruitment.selectionConfirmedAt ? "선발 중인 공고" : "모집 중인 공고"} · <span className="font-semibold text-indigo-950">{openRecruitment.title}</span> ·{" "}
                 {formatDate(openRecruitment.createdAt)} 등록
               </p>
             ) : (
@@ -97,7 +97,8 @@ function ProjectDetailContent({ id }: { id: string }) {
                 지원서 보기
               </Link>
             )}
-            {isLeader && (
+            {/* 선발 중에는 새 공고를 올릴 수 없다(서버도 409) */}
+            {isLeader && !openRecruitment?.selectionConfirmedAt && (
               <Link
                 href={`/projects/${project.id}/recruitments/new`}
                 className={openRecruitment ? secondaryButtonClass : primaryButtonClass}

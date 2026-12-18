@@ -4,7 +4,16 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { ErrorText, cardClass, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { formatDate, type Me, type MyApplication, type Recruitment } from "@/lib/types";
+import { formatDate, formatDateTime, type ApplicationStatus, type Me, type MyApplication, type Recruitment } from "@/lib/types";
+
+// 지원 패널 제목. 없는 상태(대체됨·비활성)는 "지원했던 공고"
+const STATUS_TITLE: Partial<Record<ApplicationStatus, string>> = {
+  SUBMITTED: "지원 완료",
+  OFFERED: "합격했어요 🎉",
+  WAITLISTED: "예비 합격",
+  REJECTED: "이번에는 함께하지 못하게 됐어요",
+  ACCEPTED: "팀원으로 합류했어요",
+};
 
 const INTRODUCTION_MAX = 2000;
 const LINKS_MAX = 5;
@@ -48,6 +57,7 @@ function ApplyPanelContent({ recruitment }: { recruitment: Recruitment }) {
   if (latest === undefined) return null;
 
   const closed = recruitment.closedAt !== null;
+  const selecting = !closed && recruitment.selectionConfirmedAt !== null;
 
   if (formOpen) {
     return (
@@ -67,6 +77,8 @@ function ApplyPanelContent({ recruitment }: { recruitment: Recruitment }) {
       {latest === null ? (
         closed ? (
           <p className="mt-2 text-sm text-slate-500">모집이 마감된 공고예요.</p>
+        ) : selecting ? (
+          <p className="mt-2 text-sm text-slate-500">선발이 진행 중이라 지원을 받지 않아요.</p>
         ) : (
           <>
             <p className="mt-2 text-sm text-slate-500">포지션 하나를 골라 자기소개와 포트폴리오 링크로 지원해요.</p>
@@ -79,12 +91,21 @@ function ApplyPanelContent({ recruitment }: { recruitment: Recruitment }) {
         <>
           <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2.5 text-sm">
             <p className="font-medium text-slate-900">
-              {latest.status === "ACCEPTED" ? "합격했어요 🎉" : latest.status === "SUBMITTED" ? "지원 완료" : "지원했던 공고"}
+              {STATUS_TITLE[latest.status] ?? "지원했던 공고"}
+              {latest.status === "WAITLISTED" && latest.waitlistRank !== null && ` · 예비 ${latest.waitlistRank}번`}
             </p>
             <p className="mt-0.5 text-xs text-slate-500">
               {latest.position.name} · {formatDate(latest.createdAt)} 지원
             </p>
           </div>
+          {latest.status === "OFFERED" && latest.offerExpiresAt && (
+            <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900">
+              합류 제안이 도착했어요. {formatDateTime(latest.offerExpiresAt)}까지 응답할 수 있어요.
+            </p>
+          )}
+          {latest.status === "WAITLISTED" && (
+            <p className="mt-3 text-sm text-amber-800">앞선 합격자가 제안을 거절하면 차례가 와요.</p>
+          )}
           {justSubmitted && <p className="mt-3 text-sm text-emerald-700">지원서를 보냈어요.</p>}
 
           {latest.canReapply && (

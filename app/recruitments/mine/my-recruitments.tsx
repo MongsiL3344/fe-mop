@@ -48,10 +48,10 @@ function MyRecruitmentsContent() {
           {items.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
               <span className="w-16 shrink-0">
-                <Chip tone={r.status === "OPEN" ? "emerald" : "slate"}>{MY_RECRUITMENT_STATUS_LABEL[r.status]}</Chip>
+                <Chip tone={r.status === "OPEN" ? "emerald" : r.status === "SELECTING" ? "amber" : "slate"}>{MY_RECRUITMENT_STATUS_LABEL[r.status]}</Chip>
               </span>
               <div className="min-w-0 flex-1">
-                {r.status === "OPEN" ? (
+                {r.status === "OPEN" || r.status === "SELECTING" ? (
                   <Link href={`/recruitments/${r.id}`} className="font-semibold hover:text-indigo-600">
                     {r.title}
                   </Link>
@@ -64,9 +64,9 @@ function MyRecruitmentsContent() {
                   {r.status === "CANCELED" && r.deletedAt && <> · {formatDate(r.deletedAt)} 취소</>}
                 </p>
               </div>
-              {r.status === "OPEN" && (
+              {(r.status === "OPEN" || r.status === "SELECTING") && (
                 <Link href={`/recruitments/${r.id}/applications`} className="text-sm font-semibold text-indigo-600 hover:underline">
-                  지원서 보기 →
+                  {r.status === "SELECTING" ? "선발 현황 →" : "지원서 보기 →"}
                 </Link>
               )}
             </li>
