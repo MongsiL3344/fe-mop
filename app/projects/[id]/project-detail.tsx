@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { RequireLogin } from "@/components/require-login";
-import { Chip, ErrorText, PageLoading, cardClass } from "@/components/ui";
+import { Chip, ErrorText, PageLoading, cardClass, primaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { MEETING_TYPE_LABEL, PURPOSE_LABEL, type Project } from "@/lib/types";
@@ -66,6 +66,18 @@ function ProjectDetailContent({ id }: { id: string }) {
           </div>
         )}
       </section>
+
+      {isLeader && (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-100 bg-indigo-50 p-6">
+          <div>
+            <h2 className="text-lg font-bold text-indigo-950">팀원 모집</h2>
+            <p className="mt-1 text-sm text-indigo-900/70">모집 공고를 올려 함께할 팀원을 찾아보세요</p>
+          </div>
+          <Link href={`/projects/${project.id}/recruitments/new`} className={primaryButtonClass}>
+            공고 등록
+          </Link>
+        </section>
+      )}
 
       <section className={cardClass}>
         <h2 className="text-lg font-bold">포지션과 팀 정원</h2>

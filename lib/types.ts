@@ -35,3 +35,31 @@ export const PURPOSE_LABEL: Record<ProjectPurpose, string> = {
   PORTFOLIO: "포트폴리오",
   STARTUP: "창업",
 };
+
+// 공고 상세(POST /recruitments, GET /recruitments/:id 응답)
+export type RecruitmentPosition = { projectPositionId: string; name: string; count: number };
+
+export type Recruitment = {
+  id: string;
+  title: string;
+  description: string;
+  viewCount: number;
+  bumpedAt: string;
+  closedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: {
+    id: string;
+    name: string;
+    description: string | null;
+    duration: number;
+    meetingType: MeetingType;
+    purpose: ProjectPurpose;
+    leader: { id: string; nickname: string };
+    techStacks: Tag[];
+  };
+  positions: RecruitmentPosition[];
+};
+
+// 날짜를 "2026. 12. 18." 형태로
+export const formatDate = (iso: string) => new Date(iso).toLocaleDateString("ko-KR");
