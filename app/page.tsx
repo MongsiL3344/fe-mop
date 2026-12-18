@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ProjectCard } from "@/components/project-card";
 import { RequireLogin } from "@/components/require-login";
-import { ErrorText, PageLoading, primaryButtonClass } from "@/components/ui";
+import { ErrorText, PageLoading, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { MyProject } from "@/lib/types";
@@ -35,9 +35,14 @@ function MyProjects() {
           <p className="text-sm text-slate-500">안녕하세요, {me?.nickname}님</p>
           <h1 className="mt-1 text-2xl font-bold">내 프로젝트</h1>
         </div>
-        <Link href="/projects/new" className={primaryButtonClass}>
-          + 새 프로젝트
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/recruitments/mine" className={secondaryButtonClass}>
+            내 공고 기록
+          </Link>
+          <Link href="/projects/new" className={primaryButtonClass}>
+            + 새 프로젝트
+          </Link>
+        </div>
       </div>
 
       <ErrorText message={error} />

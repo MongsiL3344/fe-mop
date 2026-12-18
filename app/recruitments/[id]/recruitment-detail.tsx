@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { RecruitmentForm, type RecruitmentFormValues } from "@/components/recruitment-form";
-import { Chip, ErrorText, PageLoading, cardClass, secondaryButtonClass } from "@/components/ui";
+import { Chip, ErrorText, PageLoading, cardClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { ApplyPanel } from "./apply-panel";
 import { useAuth } from "@/lib/auth";
@@ -134,6 +134,11 @@ export function RecruitmentDetail() {
           {isLeader && (
             <div className="mt-8 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
               <ErrorText message={actionError} />
+              {!closed && (
+                <Link href={`/recruitments/${recruitment.id}/applications`} className={`${primaryButtonClass} mr-auto`}>
+                  지원서 보기
+                </Link>
+              )}
               {!closed && (
                 <button type="button" onClick={startEdit} disabled={busy} className={secondaryButtonClass}>
                   수정

@@ -92,6 +92,11 @@ function ProjectDetailContent({ id }: { id: string }) {
                 공고 보기
               </Link>
             )}
+            {isLeader && openRecruitment && (
+              <Link href={`/recruitments/${openRecruitment.id}/applications`} className={secondaryButtonClass}>
+                지원서 보기
+              </Link>
+            )}
             {isLeader && (
               <Link
                 href={`/projects/${project.id}/recruitments/new`}

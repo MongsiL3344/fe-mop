@@ -69,7 +69,9 @@ function ApplicationItem({ application: a }: { application: MyApplication }) {
   return (
     <article className={`${cardClass} ${faded ? "opacity-75" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <Chip tone={STATUS_TONE[a.status]}>{APPLICATION_STATUS_LABEL[a.status]}</Chip>
+        <Chip tone={STATUS_TONE[a.status]}>
+          {a.status === "INACTIVE" && recruitment.deleted ? "취소됨" : APPLICATION_STATUS_LABEL[a.status]}
+        </Chip>
         <Chip>{a.position.name}</Chip>
         {a.status === "SUBMITTED" && a.editedAfterApply && <Chip tone="amber">지원 후 공고 수정됨</Chip>}
         <span className="ml-auto text-xs text-slate-400">{formatDate(a.createdAt)} 지원</span>
@@ -77,7 +79,7 @@ function ApplicationItem({ application: a }: { application: MyApplication }) {
 
       {recruitment.deleted ? (
         <h2 className="mt-3 text-lg font-bold text-slate-500">
-          {recruitment.title} <span className="text-sm font-medium">(삭제된 공고)</span>
+          {recruitment.title} <span className="text-sm font-medium">(취소된 공고)</span>
         </h2>
       ) : (
         <Link href={`/recruitments/${recruitment.id}`} className="mt-3 block text-lg font-bold hover:text-indigo-600">
@@ -88,7 +90,7 @@ function ApplicationItem({ application: a }: { application: MyApplication }) {
 
       {a.status === "INACTIVE" && (
         <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">
-          공고가 {recruitment.deleted ? "삭제" : "마감"}되어 더 이상 진행되지 않는 지원서예요.
+          {recruitment.deleted ? "공고가 취소되어 더 이상 진행되지 않는 지원서예요." : "공고가 마감되어 탈락 처리된 지원서예요."}
         </p>
       )}
       {a.canReapply && (
@@ -104,7 +106,8 @@ function ApplicationItem({ application: a }: { application: MyApplication }) {
         </div>
       )}
 
-      <details className="mt-4 group">
+      <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+      <details className="group min-w-0 flex-1">
         <summary className="cursor-pointer text-sm font-medium text-slate-600 hover:text-slate-900">내가 쓴 지원서 보기</summary>
         <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 text-sm">
           <p className="whitespace-pre-wrap break-words leading-6 text-slate-800">{a.introduction}</p>
@@ -121,6 +124,10 @@ function ApplicationItem({ application: a }: { application: MyApplication }) {
           )}
         </div>
       </details>
+      <Link href={`/applications/${a.id}`} className="shrink-0 text-sm font-semibold text-indigo-600 hover:underline">
+        자세히 보기 →
+      </Link>
+      </div>
     </article>
   );
 }

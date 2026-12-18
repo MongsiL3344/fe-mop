@@ -77,7 +77,7 @@ export type ApplicationStatus = "SUBMITTED" | "ACCEPTED" | "INACTIVE" | "REPLACE
 export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
   SUBMITTED: "검토 중",
   ACCEPTED: "합격",
-  INACTIVE: "마감됨",
+  INACTIVE: "탈락", // 공고가 마감됨. 공고가 삭제된 경우 화면에서 "취소됨"으로 보여준다
   REPLACED: "새 지원서로 대체됨",
 };
 
@@ -108,3 +108,57 @@ export type Notification = { id: string; content: string; readAt: string | null;
 // 날짜와 시각을 "2026. 12. 18. 오후 7:30" 형태로
 export const formatDateTime = (iso: string) =>
   new Date(iso).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
+
+// 지원서가 공고의 마지막 수정 이후/이전에 제출됐는지. 수정한 적 없으면 null
+export type EditPhase = "AFTER" | "BEFORE" | null;
+
+// 팀장용 지원서 표의 한 행
+export type RecruitmentApplicationRow = {
+  id: string;
+  status: ApplicationStatus;
+  createdAt: string;
+  applicant: { id: string; nickname: string; deleted: boolean };
+  position: { projectPositionId: string; name: string };
+  editPhase: EditPhase;
+  reapplied: boolean;
+  positionRemoved: boolean;
+};
+
+export type RecruitmentApplications = {
+  recruitment: { id: string; title: string; editedAt: string | null };
+  items: RecruitmentApplicationRow[];
+};
+
+// 지원서 상세(팀장·지원자 본인)
+export type ApplicationDetail = Omit<MyApplication, "editedAfterApply" | "canReapply"> & {
+  applicant: {
+    id: string;
+    nickname: string;
+    deleted: boolean;
+    introduction: string | null;
+    links: string[];
+    positions: Tag[];
+    techStacks: Tag[];
+  };
+  editPhase: EditPhase;
+  reapplied: boolean;
+};
+
+export type MyRecruitmentStatus = "OPEN" | "CLOSED" | "CANCELED";
+
+export const MY_RECRUITMENT_STATUS_LABEL: Record<MyRecruitmentStatus, string> = {
+  OPEN: "모집 중",
+  CLOSED: "마감",
+  CANCELED: "취소됨",
+};
+
+// 내 공고 기록의 한 항목
+export type MyRecruitment = {
+  id: string;
+  title: string;
+  createdAt: string;
+  closedAt: string | null;
+  deletedAt: string | null;
+  project: { id: string; name: string };
+  status: MyRecruitmentStatus;
+};

@@ -33,6 +33,11 @@ export function NavBar() {
             내 지원
           </Link>
         )}
+        {me && (
+          <Link href="/recruitments/mine" className="hidden whitespace-nowrap text-sm font-medium text-slate-600 hover:text-slate-900 sm:inline">
+            내 공고
+          </Link>
+        )}
         <div className="ml-auto flex items-center gap-1 text-sm sm:gap-3">
           {loading ? null : me ? (
             <>
