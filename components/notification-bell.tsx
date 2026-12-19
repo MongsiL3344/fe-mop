@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { getSocket } from "@/lib/socket";
 import { formatDateTime, type Notification } from "@/lib/types";
 
 // 읽음 처리 API가 없어서, 마지막으로 알림을 열어 본 시각을 브라우저에 저장해 새 알림 점을 표시한다
@@ -31,6 +32,17 @@ export function NotificationBell() {
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  // 새 알림이 생기면 서버가 실시간 통로로 알려 준다 → 바로 다시 불러와 빨간 점을 띄운다
+  useEffect(() => {
+    const socket = getSocket();
+    const onNew = () => load();
+    socket.on("notification:new", onNew);
+    if (!socket.connected) socket.connect();
+    return () => {
+      socket.off("notification:new", onNew);
+    };
   }, [load]);
 
   const toggle = () => {

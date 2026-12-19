@@ -11,6 +11,11 @@ import { getSocket } from "@/lib/socket";
 import { CHAT_ALLOWED, CHAT_MESSAGE_MAX, type ChatMessage, type ChatRoomDetail } from "@/lib/types";
 
 const PAGE_SIZE = 50;
+// 마지막으로 본 메시지를 찾으려고 처음 열 때 자동으로 불러오는 최대 메시지 수
+const AUTO_LOAD_MAX = 300;
+
+// 대화방에서 마지막으로 본(화면 맨 아래에 보이던) 메시지 id를 사용자·대화방별로 브라우저에 기억한다
+const lastSeenKey = (userId: string, roomId: string) => `mop:chat:lastSeen:${userId}:${roomId}`;
 
 export function ChatRoomView() {
   const { id } = useParams<{ id: string }>();
@@ -42,8 +47,15 @@ function ChatRoom({ roomId }: { roomId: string }) {
   const [removed, setRemoved] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
-  // 다음 렌더 뒤 스크롤을 어떻게 맞출지: 맨 아래로, 또는 이전 메시지를 위에 붙였을 때 보던 위치 유지
-  const scrollPlan = useRef<{ kind: "bottom" } | { kind: "keep"; fromBottom: number } | null>(null);
+  // 처음 열 때 마지막으로 본 메시지. 그 뒤에 새 메시지가 있으면 아래에 "여기까지 읽었어요" 구분선을 넣는다
+  const [readMarkerId, setReadMarkerId] = useState<string | null>(null);
+  // 다음 렌더 뒤 스크롤을 어떻게 맞출지: 맨 아래로, 맨 위로, 마지막으로 본 위치로, 또는 이전 메시지를 위에 붙였을 때 보던 위치 유지
+  const scrollPlan = useRef<
+    { kind: "bottom" } | { kind: "top" } | { kind: "marker" } | { kind: "keep"; fromBottom: number } | null
+  >(null);
+  // 처음 위치를 맞춘 뒤부터 스크롤 위치를 기억한다(불러오는 중의 스크롤은 기억하지 않음)
+  const positioned = useRef(false);
+  const myId = me?.id;
 
   const loadRoom = useCallback(
     () =>
@@ -53,17 +65,55 @@ function ChatRoom({ roomId }: { roomId: string }) {
     [roomId],
   );
 
-  // 처음 불러오기
+  /**
+   * 처음 불러오기(다른 화면에 갔다 돌아올 때도). 최근 메시지를 불러오고, 마지막으로 본 메시지가 그 안에 없으면
+   * 최대 AUTO_LOAD_MAX개까지 이전 메시지를 더 불러와 찾는다.
+   * - 찾았고 그 뒤에 새 메시지가 있으면 그 위치로(새 메시지가 한 화면에 다 들어오면 결국 맨 아래)
+   * - 끝까지 못 찾았으면(너무 오래전) 불러온 것 중 가장 오래된 메시지부터
+   * - 기억이 없거나 마지막 메시지까지 봤으면 맨 아래로
+   */
   useEffect(() => {
+    let cancelled = false;
+    positioned.current = false;
     loadRoom();
-    api<{ items: ChatMessage[]; hasMore: boolean }>(`/chats/${roomId}/messages?limit=${PAGE_SIZE}`)
-      .then((res) => {
+    const fetchPage = (before?: string) =>
+      api<{ items: ChatMessage[]; hasMore: boolean }>(
+        `/chats/${roomId}/messages?limit=${PAGE_SIZE}${before ? `&before=${before}` : ""}`,
+      );
+    const load = async () => {
+      const saved = myId ? window.localStorage.getItem(lastSeenKey(myId, roomId)) : null;
+      const first = await fetchPage();
+      let items = first.items;
+      let more = first.hasMore;
+      while (saved && more && items.length < AUTO_LOAD_MAX && !items.some((m) => m.id === saved)) {
+        const oldest = items[0];
+        if (!oldest || cancelled) break;
+        const older = await fetchPage(oldest.id);
+        items = [...older.items, ...items];
+        more = older.hasMore;
+      }
+      if (cancelled) return;
+      const index = saved ? items.findIndex((m) => m.id === saved) : -1;
+      if (index >= 0 && index < items.length - 1) {
+        setReadMarkerId(saved);
+        scrollPlan.current = { kind: "marker" };
+      } else if (saved && index < 0 && more) {
+        setReadMarkerId(null);
+        scrollPlan.current = { kind: "top" };
+      } else {
+        setReadMarkerId(null);
         scrollPlan.current = { kind: "bottom" };
-        setMessages(res.items);
-        setHasMore(res.hasMore);
-      })
-      .catch((err) => setLoadError(errorMessage(err)));
-  }, [roomId, loadRoom]);
+      }
+      setMessages((current) => mergeMessages(current, items));
+      setHasMore(more);
+    };
+    load().catch((err) => {
+      if (!cancelled) setLoadError(errorMessage(err));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [roomId, loadRoom, myId]);
 
   // 실시간: 연결되면(다시 연결될 때도) 대화방에 들어가고, 새 메시지와 내보내짐을 받는다
   useEffect(() => {
@@ -94,14 +144,55 @@ function ChatRoom({ roomId }: { roomId: string }) {
     };
   }, [roomId, loadRoom]);
 
-  // 메시지가 바뀐 뒤 스크롤 맞추기
+  /**
+   * 지금 화면 맨 아래에 보이는 메시지를 마지막으로 본 메시지로 기억한다.
+   * 목록이 숨겨져 있거나(다른 화면으로 이동) 처음 위치를 맞추기 전에는 기억하지 않는다
+   */
+  const rememberLastSeen = useCallback(() => {
+    const list = listRef.current;
+    if (!list || !myId || !positioned.current || list.clientHeight === 0) return;
+    const bottom = list.getBoundingClientRect().bottom;
+    const rows = list.querySelectorAll<HTMLElement>("[data-message-id]");
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+      const row = rows[i];
+      if (row && row.getBoundingClientRect().top < bottom) {
+        const id = row.dataset.messageId;
+        if (id) window.localStorage.setItem(lastSeenKey(myId, roomId), id);
+        return;
+      }
+    }
+  }, [myId, roomId]);
+
+  // 메시지(또는 대화방 정보)가 바뀐 뒤 스크롤 맞추기. 목록이 아직 그려지지 않았으면 계획을 남겨 둔다
   useLayoutEffect(() => {
     const list = listRef.current;
     const plan = scrollPlan.current;
     if (!list || !plan) return;
-    list.scrollTop = plan.kind === "bottom" ? list.scrollHeight : list.scrollHeight - plan.fromBottom;
+    if (plan.kind === "bottom") list.scrollTop = list.scrollHeight;
+    else if (plan.kind === "top") list.scrollTop = 0;
+    else if (plan.kind === "keep") list.scrollTop = list.scrollHeight - plan.fromBottom;
+    else {
+      // 구분선이 화면 위쪽에 오도록(마지막으로 본 메시지 끝이 살짝 보이게). 새 메시지가 짧으면 브라우저가 맨 아래로 맞춘다
+      const marker = list.querySelector("[data-read-marker]");
+      if (marker) {
+        const top = marker.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+        list.scrollTop = top - 48;
+      } else list.scrollTop = list.scrollHeight;
+    }
     scrollPlan.current = null;
-  }, [messages]);
+    positioned.current = true;
+    rememberLastSeen();
+  }, [messages, room, rememberLastSeen]);
+
+  // 스크롤할 때마다(한 프레임에 한 번) 마지막으로 본 메시지를 기억한다
+  const scrollFrame = useRef<number | null>(null);
+  const onListScroll = () => {
+    if (scrollFrame.current !== null) return;
+    scrollFrame.current = window.requestAnimationFrame(() => {
+      scrollFrame.current = null;
+      rememberLastSeen();
+    });
+  };
 
   const loadOlder = async () => {
     const first = messages[0];
@@ -155,7 +246,7 @@ function ChatRoom({ roomId }: { roomId: string }) {
         </div>
       </header>
 
-      <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50 px-4 py-4" aria-label="메시지 목록">
+      <div ref={listRef} onScroll={onListScroll} className="flex-1 space-y-3 overflow-y-auto bg-slate-50 px-4 py-4" aria-label="메시지 목록">
         {hasMore && (
           <div className="text-center">
             <button
@@ -175,7 +266,16 @@ function ChatRoom({ roomId }: { roomId: string }) {
           return (
             <div key={m.id}>
               {newDay && <p className="my-2 text-center text-xs text-slate-400">{dayLabel(m.createdAt)}</p>}
-              <MessageRow message={m} mine={m.sender?.id === me?.id} />
+              <div data-message-id={m.id}>
+                <MessageRow message={m} mine={m.sender?.id === me?.id} />
+              </div>
+              {m.id === readMarkerId && (
+                <div data-read-marker className="mt-3 flex items-center gap-2 text-xs font-medium text-indigo-600" role="separator">
+                  <span className="h-px flex-1 bg-indigo-200" />
+                  여기까지 읽었어요
+                  <span className="h-px flex-1 bg-indigo-200" />
+                </div>
+              )}
             </div>
           );
         })}
@@ -237,7 +337,7 @@ function MessageInput({ roomId, onSent }: { roomId: string; onSent: (message: Ch
     setError(null);
     if (length === 0 || sending) return;
     if (length > CHAT_MESSAGE_MAX) return setError(`메시지는 ${CHAT_MESSAGE_MAX}자까지 보낼 수 있어요`);
-    if (!CHAT_ALLOWED.test(trimmed)) return setError("한글, 영어, 숫자, 기호만 보낼 수 있어요 (이모지는 보낼 수 없어요)");
+    if (!CHAT_ALLOWED.test(trimmed)) return setError("한글, 영어, 숫자, 기호만 보낼 수 있어요");
     setSending(true);
     try {
       const message = await api<ChatMessage>(`/chats/${roomId}/messages`, {
@@ -271,7 +371,11 @@ function MessageInput({ roomId, onSent }: { roomId: string; onSent: (message: Ch
       <div className="flex items-end gap-2">
         <textarea
           value={content}
-          onChange={(e) => setContent(e.target.value)}
+          onChange={(e) => {
+            setContent(e.target.value);
+            // 오류를 본 뒤 다시 입력하기 시작하면 안내를 숨긴다
+            setError(null);
+          }}
           onKeyDown={onKeyDown}
           rows={2}
           aria-label="메시지 입력"
