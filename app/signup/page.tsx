@@ -33,8 +33,9 @@ export default function SignupPage() {
       await api("/users/signup", { method: "POST", body: JSON.stringify({ email, password, nickname: trimmedNickname }) });
       // 가입 직후 바로 로그인
       await api("/users/login", { method: "POST", body: JSON.stringify({ email, password }) });
-      await refresh();
-      router.push("/");
+      // 새 계정은 프로필이 비어 있으므로 바로 프로필 등록 화면으로
+      const result = await refresh();
+      router.push(result?.profileComplete ? "/" : "/profile/setup");
     } catch (err) {
       setError(errorMessage(err));
     } finally {

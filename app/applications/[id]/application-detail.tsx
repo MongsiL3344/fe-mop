@@ -112,7 +112,15 @@ function ApplicationDetailContent({ id }: { id: string }) {
         <aside className="space-y-6">
           <section className={cardClass}>
             <h2 className="font-bold">지원자 프로필</h2>
-            <p className="mt-3 text-lg font-semibold">{applicant.deleted ? "탈퇴한 사용자" : applicant.nickname}</p>
+            <p className="mt-3 text-lg font-semibold">
+              {applicant.deleted ? (
+                "탈퇴한 사용자"
+              ) : (
+                <Link href={`/users/${applicant.id}`} className="hover:text-indigo-600 hover:underline">
+                  {applicant.nickname}
+                </Link>
+              )}
+            </p>
             {applicant.introduction ? (
               <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{applicant.introduction}</p>
             ) : (

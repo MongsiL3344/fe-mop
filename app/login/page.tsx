@@ -9,16 +9,16 @@ import { useAuth } from "@/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { me, refresh } = useAuth();
+  const { me, profileComplete, refresh } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // 이미 로그인했으면 홈으로
+  // 로그인했으면 홈으로. 프로필을 다 채우지 않았으면 먼저 프로필 등록 화면으로
   useEffect(() => {
-    if (me) router.replace("/");
-  }, [me, router]);
+    if (me) router.replace(profileComplete ? "/" : "/profile/setup");
+  }, [me, profileComplete, router]);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -26,8 +26,8 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await api("/users/login", { method: "POST", body: JSON.stringify({ email, password }) });
+      // 이동은 위 useEffect가 프로필 완성 여부를 보고 한다
       await refresh();
-      router.push("/");
     } catch (err) {
       setError(errorMessage(err));
     } finally {

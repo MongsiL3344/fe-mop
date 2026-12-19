@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { OfferActions } from "@/components/offer-actions";
+import { profileSetupHref } from "@/components/require-profile";
 import { ErrorText, cardClass, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { formatDate, type ApplicationStatus, type Me, type MyApplication, type Recruitment } from "@/lib/types";
 
 // 지원 패널 제목. 없는 상태(대체됨·비활성)는 "지원했던 공고"
@@ -37,7 +39,20 @@ export function ApplyPanel({ recruitment, me }: { recruitment: Recruitment; me: 
   return <ApplyPanelContent key={recruitment.id} recruitment={recruitment} />;
 }
 
+// 프로필을 다 채우지 않은 사용자에게 지원 버튼 대신 보여 준다. 등록을 마치면 이 공고로 돌아온다
+function ProfileFirst({ recruitmentId }: { recruitmentId: string }) {
+  return (
+    <div className="mt-4">
+      <p className="text-sm text-amber-800">지원하려면 프로필을 먼저 모두 채워 주세요.</p>
+      <Link href={profileSetupHref(`/recruitments/${recruitmentId}`)} className={`${primaryButtonClass} mt-2 block w-full text-center`}>
+        프로필 등록하고 지원하기
+      </Link>
+    </div>
+  );
+}
+
 function ApplyPanelContent({ recruitment }: { recruitment: Recruitment }) {
+  const { profileComplete } = useAuth();
   // undefined = 불러오는 중, null = 지원한 적 없음
   const [latest, setLatest] = useState<MyApplication | null | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -85,9 +100,13 @@ function ApplyPanelContent({ recruitment }: { recruitment: Recruitment }) {
         ) : (
           <>
             <p className="mt-2 text-sm text-slate-500">포지션 하나를 골라 자기소개와 포트폴리오 링크로 지원해요.</p>
-            <button type="button" onClick={() => setFormOpen(true)} className={`${primaryButtonClass} mt-4 w-full`}>
-              지원하기
-            </button>
+            {profileComplete ? (
+              <button type="button" onClick={() => setFormOpen(true)} className={`${primaryButtonClass} mt-4 w-full`}>
+                지원하기
+              </button>
+            ) : (
+              <ProfileFirst recruitmentId={recruitment.id} />
+            )}
           </>
         )
       ) : (
@@ -125,9 +144,13 @@ function ApplyPanelContent({ recruitment }: { recruitment: Recruitment }) {
               <p className="mt-1 text-xs text-amber-800">
                 바뀐 내용을 확인하고 한 번 더 지원할 수 있어요. 다시 지원하면 팀장에게는 새 지원서만 보여요.
               </p>
-              <button type="button" onClick={() => setFormOpen(true)} className={`${primaryButtonClass} mt-3 w-full`}>
-                다시 지원하기
-              </button>
+              {profileComplete ? (
+                <button type="button" onClick={() => setFormOpen(true)} className={`${primaryButtonClass} mt-3 w-full`}>
+                  다시 지원하기
+                </button>
+              ) : (
+                <ProfileFirst recruitmentId={recruitment.id} />
+              )}
             </div>
           )}
 

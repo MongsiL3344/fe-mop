@@ -224,3 +224,17 @@ export type ProjectMemberItem = {
   position: { projectPositionId: string; name: string } | null;
   joinedAt: string;
 };
+
+// 사용자 프로필(GET /users/:id, PATCH /users/me 응답)
+export type UserProfile = {
+  id: string;
+  nickname: string;
+  introduction: string | null;
+  links: string[];
+  positions: Tag[];
+  techStacks: Tag[];
+};
+
+// 프로필 완성 조건(서버와 같음): 닉네임·한 줄 소개·링크 1개 이상·관심 포지션 1개 이상·기술 스택 1개 이상
+export const isProfileComplete = (p: UserProfile | null) =>
+  p !== null && p.nickname !== "" && !!p.introduction && p.links.length > 0 && p.positions.length > 0 && p.techStacks.length > 0;

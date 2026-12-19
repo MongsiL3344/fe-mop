@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { RequireLogin } from "@/components/require-login";
+import { RequireProfile } from "@/components/require-profile";
 import { TechStackPicker } from "@/components/tech-stack-picker";
 import { ErrorText, cardClass, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -12,7 +13,9 @@ import { MEETING_TYPE_LABEL, PURPOSE_LABEL, type MeetingType, type Project, type
 export default function NewProjectPage() {
   return (
     <RequireLogin>
-      <NewProjectForm />
+      <RequireProfile next="/projects/new" action="프로젝트 만들기">
+        <NewProjectForm />
+      </RequireProfile>
     </RequireLogin>
   );
 }

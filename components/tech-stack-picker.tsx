@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { OTHER_CATEGORY, TECH_STACK_CATEGORIES } from "@/lib/tech-stack-categories";
 import type { Tag } from "@/lib/types";
 
@@ -15,6 +15,8 @@ type TechStackPickerProps = {
 // 고른 기술 스택은 위에 모아 보여 주고 ×로 뺄 수 있다
 export function TechStackPicker({ options, selectedIds, max, onToggle }: TechStackPickerProps) {
   const [openCategory, setOpenCategory] = useState<string | null>(null);
+  // 한 화면에 선택기가 둘 이상 있어도(숨겨 둔 이전 화면 포함) 펼침 영역 id가 겹치지 않게 한다
+  const panelId = `${useId()}-tech-stack-panel`;
 
   const byName = new Map(options.map((t) => [t.name.toLowerCase(), t]));
   const categories = TECH_STACK_CATEGORIES.map(({ name, stacks }) => ({
@@ -59,7 +61,7 @@ export function TechStackPicker({ options, selectedIds, max, onToggle }: TechSta
               key={c.name}
               onClick={() => setOpenCategory(expanded ? null : c.name)}
               aria-expanded={expanded}
-              aria-controls="tech-stack-panel"
+              aria-controls={panelId}
               className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
                 expanded ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-500"
               }`}
@@ -74,7 +76,7 @@ export function TechStackPicker({ options, selectedIds, max, onToggle }: TechSta
       </div>
 
       {open && (
-        <div id="tech-stack-panel" role="region" aria-label={`${open.name} 기술 스택`} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <div id={panelId} role="region" aria-label={`${open.name} 기술 스택`} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
           <div className="flex flex-wrap gap-2">
             {open.items.map((t) => {
               const isSelected = selectedIds.includes(t.id);

@@ -2,30 +2,45 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "./api";
-import type { Me } from "./types";
+import { isProfileComplete, type Me, type UserProfile } from "./types";
 
 type AuthState = {
   me: Me | null;
+  // 내 프로필. 프로젝트 만들기·공고 등록·지원은 프로필을 모두 채워야 쓸 수 있다
+  profile: UserProfile | null;
+  profileComplete: boolean;
   loading: boolean;
-  refresh: () => Promise<Me | null>;
+  // 로그인 상태와 프로필을 다시 읽는다. 로그인했으면 { me, profileComplete }
+  refresh: () => Promise<{ me: Me; profileComplete: boolean } | null>;
   logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
 
+// 내 프로필을 읽는다. 실패해도 로그인 상태는 유지한다(프로필 미완성으로 본다)
+const loadProfile = (id: string) =>
+  api<UserProfile>(`/users/${id}`).catch((err) => {
+    console.error(err);
+    return null;
+  });
+
 // 세션 쿠키 기반 로그인 상태. GET /users/me가 401이면 비로그인
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     try {
       const user = await api<Me>("/users/me");
+      const loaded = await loadProfile(user.id);
       setMe(user);
-      return user;
+      setProfile(loaded);
+      return { me: user, profileComplete: isProfileComplete(loaded) };
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 401)) console.error(err);
       setMe(null);
+      setProfile(null);
       return null;
     } finally {
       setLoading(false);
@@ -35,19 +50,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await api("/users/logout", { method: "POST" });
     setMe(null);
+    setProfile(null);
   }, []);
 
-  // 첫 화면에서 로그인 상태 확인
+  // 첫 화면에서 로그인 상태와 프로필 확인
   useEffect(() => {
     api<Me>("/users/me")
-      .then(setMe)
+      .then(async (user) => {
+        const loaded = await loadProfile(user.id);
+        setMe(user);
+        setProfile(loaded);
+      })
       .catch((err) => {
         if (!(err instanceof ApiError && err.status === 401)) console.error(err);
       })
       .finally(() => setLoading(false));
   }, []);
 
-  return <AuthContext.Provider value={{ me, loading, refresh, logout }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider
+      value={{ me, profile, profileComplete: isProfileComplete(profile), loading, refresh, logout }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

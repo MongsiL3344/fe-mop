@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { RequireLogin } from "@/components/require-login";
+import { RequireProfile } from "@/components/require-profile";
 import { RecruitmentForm, type RecruitmentFormValues } from "@/components/recruitment-form";
 import { ErrorText, PageLoading, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -14,7 +15,9 @@ export function NewRecruitmentForm() {
   const { id } = useParams<{ id: string }>();
   return (
     <RequireLogin>
-      <FormContent projectId={id} />
+      <RequireProfile next={`/projects/${id}/recruitments/new`} action="공고 등록">
+        <FormContent projectId={id} />
+      </RequireProfile>
     </RequireLogin>
   );
 }

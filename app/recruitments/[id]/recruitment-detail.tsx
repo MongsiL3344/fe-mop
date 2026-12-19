@@ -118,7 +118,9 @@ export function RecruitmentDetail() {
           </div>
           <h1 className="mt-3 text-2xl font-bold leading-snug">{recruitment.title}</h1>
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-500">
-            <span>{project.leader.nickname}</span>
+            <Link href={`/users/${project.leader.id}`} className="hover:text-indigo-600 hover:underline">
+              {project.leader.nickname}
+            </Link>
             <span>·</span>
             <span>{formatDate(recruitment.createdAt)} 등록</span>
             {recruitment.editedAt && (
@@ -202,7 +204,11 @@ export function RecruitmentDetail() {
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">팀장</dt>
-              <dd className="font-medium">{project.leader.nickname}</dd>
+              <dd className="font-medium">
+                <Link href={`/users/${project.leader.id}`} className="hover:text-indigo-600 hover:underline">
+                  {project.leader.nickname}
+                </Link>
+              </dd>
             </div>
           </dl>
           {project.techStacks.length > 0 && (

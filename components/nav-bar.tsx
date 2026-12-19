@@ -16,7 +16,7 @@ export function NavBar() {
 
   return (
     <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <nav className="mx-auto flex h-14 max-w-5xl items-center gap-2.5 px-3 sm:gap-6 sm:px-4">
+      <nav className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-2.5 sm:gap-6 sm:px-4">
         <Link href="/" className="text-base font-extrabold tracking-tight text-indigo-600 sm:text-lg">
           MOP
         </Link>
@@ -38,15 +38,30 @@ export function NavBar() {
             내 공고
           </Link>
         )}
-        <div className="ml-auto flex items-center gap-1 text-sm sm:gap-3">
+        <div className="ml-auto flex items-center gap-0.5 text-sm sm:gap-3">
           {loading ? null : me ? (
             <>
               <NotificationBell key={me.id} />
-              <span className="hidden text-slate-600 sm:inline">
-                <b className="font-semibold text-slate-900">{me.nickname}</b>님
-              </span>
-              <button onClick={onLogout} className="whitespace-nowrap rounded-lg px-1.5 py-1.5 sm:px-3 font-medium text-slate-600 hover:bg-slate-100">
-                로그아웃
+              {/* 내 프로필로 가는 링크. 좁은 화면에서는 닉네임 대신 사람 아이콘 */}
+              <Link
+                href={`/users/${me.id}`}
+                className="whitespace-nowrap rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 sm:px-2"
+                aria-label="내 프로필"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5 sm:hidden" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" strokeLinecap="round" />
+                </svg>
+                <span className="hidden sm:inline">
+                  <b className="font-semibold text-slate-900">{me.nickname}</b>님
+                </span>
+              </Link>
+              {/* 좁은 화면에서는 아이콘만(글자는 화면 읽기용으로 남긴다) */}
+              <button onClick={onLogout} className="whitespace-nowrap rounded-lg p-1.5 sm:px-3 font-medium text-slate-600 hover:bg-slate-100">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5 sm:hidden" aria-hidden="true">
+                  <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span className="sr-only sm:not-sr-only">로그아웃</span>
               </button>
             </>
           ) : (

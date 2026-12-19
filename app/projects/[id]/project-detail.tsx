@@ -168,7 +168,13 @@ function ProjectMembers({ projectId }: { projectId: string }) {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-slate-900">
-                  {m.deleted ? "탈퇴한 사용자" : m.nickname}
+                  {m.deleted ? (
+                    "탈퇴한 사용자"
+                  ) : (
+                    <Link href={`/users/${m.id}`} className="hover:text-indigo-600 hover:underline">
+                      {m.nickname}
+                    </Link>
+                  )}
                   {m.role === "LEADER" && (
                     <span className="ml-2">
                       <Chip tone="indigo">팀장</Chip>
