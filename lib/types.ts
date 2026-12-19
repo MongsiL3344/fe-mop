@@ -100,7 +100,6 @@ export const APPLICATION_STATUS_LABEL: Record<ApplicationStatus, string> = {
 export type MyApplication = {
   id: string;
   introduction: string;
-  portfolioLinks: string[];
   status: ApplicationStatus;
   waitlistRank: number | null; // 예비 번호(WAITLISTED일 때)
   offeredAt: string | null;
@@ -120,6 +119,8 @@ export type MyApplication = {
   editedAfterApply: boolean; // 지원한 뒤 공고가 수정됨
   positionRemoved: boolean; // 지원한 포지션이 공고에서 빠짐
   canReapply: boolean; // 한 번 더 지원할 수 있음
+  // 합류한 뒤 그 프로젝트에서 추방됐으면 사유와 시각(내 지원 내역에서만 온다)
+  removal?: { reason: string; removedAt: string } | null;
 };
 
 export type Notification = { id: string; content: string; readAt: string | null; createdAt: string };
@@ -197,13 +198,15 @@ export const applicationStatusText = (a: {
   status: ApplicationStatus;
   waitlistRank: number | null;
   recruitment?: { deleted: boolean };
+  removal?: { reason: string } | null;
 }) => {
+  if (a.status === "ACCEPTED" && a.removal) return "추방됨";
   if (a.status === "WAITLISTED" && a.waitlistRank !== null) return `예비 ${a.waitlistRank}번`;
   if (a.status === "INACTIVE" && a.recruitment?.deleted) return "취소됨";
   return APPLICATION_STATUS_LABEL[a.status];
 };
 
-export const APPLICATION_STATUS_TONE: Record<ApplicationStatus, "slate" | "indigo" | "emerald" | "amber"> = {
+export const APPLICATION_STATUS_TONE: Record<ApplicationStatus, "slate" | "indigo" | "emerald" | "amber" | "rose"> = {
   SUBMITTED: "indigo",
   OFFERED: "emerald",
   WAITLISTED: "amber",

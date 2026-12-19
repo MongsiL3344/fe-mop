@@ -67,12 +67,12 @@ function MyApplicationsContent() {
 
 function ApplicationItem({ application: a, onChange }: { application: MyApplication; onChange: (next: MyApplication) => void }) {
   const { recruitment } = a;
-  const faded = ["INACTIVE", "REPLACED", "REJECTED", "DECLINED", "EXPIRED"].includes(a.status);
+  const faded = ["INACTIVE", "REPLACED", "REJECTED", "DECLINED", "EXPIRED"].includes(a.status) || !!a.removal;
 
   return (
     <article className={`${cardClass} ${faded ? "opacity-75" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <Chip tone={APPLICATION_STATUS_TONE[a.status]}>{applicationStatusText(a)}</Chip>
+        <Chip tone={a.removal ? "rose" : APPLICATION_STATUS_TONE[a.status]}>{applicationStatusText(a)}</Chip>
         <Chip>{a.position.name}</Chip>
         {a.status === "SUBMITTED" && a.editedAfterApply && <Chip tone="amber">지원 후 공고 수정됨</Chip>}
         <span className="ml-auto text-xs text-slate-400">{formatDate(a.createdAt)} 지원</span>
@@ -97,7 +97,16 @@ function ApplicationItem({ application: a, onChange }: { application: MyApplicat
       {a.status === "OFFERED" && a.offerExpiresAt && (
         <OfferActions applicationId={a.id} offerExpiresAt={a.offerExpiresAt} onResponded={onChange} />
       )}
-      {a.status === "ACCEPTED" && (
+      {a.status === "ACCEPTED" && a.removal && (
+        <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-900">
+          <p className="font-semibold">팀에서 추방되었어요 ({formatDateTime(a.removal.removedAt)})</p>
+          <p className="mt-1 whitespace-pre-wrap break-words">
+            <span className="font-medium">사유:</span> {a.removal.reason}
+          </p>
+          <p className="mt-1 text-xs text-rose-800">이 프로젝트의 공고에는 다시 지원할 수 없어요.</p>
+        </div>
+      )}
+      {a.status === "ACCEPTED" && !a.removal && (
         <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
           팀에 합류했어요{a.acceptedAt && ` (${formatDateTime(a.acceptedAt)})`}.{" "}
           <Link href={`/projects/${recruitment.project.id}`} className="font-semibold underline">
@@ -139,17 +148,6 @@ function ApplicationItem({ application: a, onChange }: { application: MyApplicat
         <summary className="cursor-pointer text-sm font-medium text-slate-600 hover:text-slate-900">내가 쓴 지원서 보기</summary>
         <div className="mt-3 space-y-3 border-t border-slate-100 pt-3 text-sm">
           <p className="whitespace-pre-wrap break-words leading-6 text-slate-800">{a.introduction}</p>
-          {a.portfolioLinks.length > 0 && (
-            <ul className="space-y-1">
-              {a.portfolioLinks.map((link) => (
-                <li key={link}>
-                  <a href={link} target="_blank" rel="noopener noreferrer" className="break-all text-indigo-600 hover:underline">
-                    {link}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       </details>
       <Link href={`/applications/${a.id}`} className="shrink-0 text-sm font-semibold text-indigo-600 hover:underline">

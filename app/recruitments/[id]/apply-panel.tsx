@@ -21,7 +21,6 @@ const STATUS_TITLE: Partial<Record<ApplicationStatus, string>> = {
 };
 
 const INTRODUCTION_MAX = 2000;
-const LINKS_MAX = 5;
 
 // 공고 상세 옆의 지원 영역. 팀장에게는 보이지 않는다(공고 상세에서 거름)
 export function ApplyPanel({ recruitment, me }: { recruitment: Recruitment; me: Me | null }) {
@@ -99,7 +98,7 @@ function ApplyPanelContent({ recruitment }: { recruitment: Recruitment }) {
           <p className="mt-2 text-sm text-slate-500">선발이 진행 중이라 지원을 받지 않아요.</p>
         ) : (
           <>
-            <p className="mt-2 text-sm text-slate-500">포지션 하나를 골라 자기소개와 포트폴리오 링크로 지원해요.</p>
+            <p className="mt-2 text-sm text-slate-500">포지션 하나를 골라 자기소개로 지원해요. 팀장은 내 프로필(링크 포함)도 함께 봐요.</p>
             {profileComplete ? (
               <button type="button" onClick={() => setFormOpen(true)} className={`${primaryButtonClass} mt-4 w-full`}>
                 지원하기
@@ -113,7 +112,7 @@ function ApplyPanelContent({ recruitment }: { recruitment: Recruitment }) {
         <>
           <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2.5 text-sm">
             <p className="font-medium text-slate-900">
-              {STATUS_TITLE[latest.status] ?? "지원했던 공고"}
+              {latest.removal ? "팀에서 추방되었어요" : (STATUS_TITLE[latest.status] ?? "지원했던 공고")}
               {latest.status === "WAITLISTED" && latest.waitlistRank !== null && ` · 예비 ${latest.waitlistRank}번`}
             </p>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -123,7 +122,15 @@ function ApplyPanelContent({ recruitment }: { recruitment: Recruitment }) {
           {latest.status === "OFFERED" && latest.offerExpiresAt && (
             <OfferActions applicationId={latest.id} offerExpiresAt={latest.offerExpiresAt} onResponded={setLatest} />
           )}
-          {latest.status === "ACCEPTED" && (
+          {latest.removal && (
+            <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-900">
+              <p className="font-semibold">이 프로젝트에서 추방되어 지원할 수 없어요.</p>
+              <p className="mt-1 whitespace-pre-wrap break-words">
+                <span className="font-medium">사유:</span> {latest.removal.reason}
+              </p>
+            </div>
+          )}
+          {latest.status === "ACCEPTED" && !latest.removal && (
             <Link
               href={`/projects/${latest.recruitment.project.id}`}
               className={`${primaryButtonClass} mt-3 block w-full text-center`}
@@ -179,24 +186,19 @@ function ApplyForm({ recruitment, previous, onCancel, onSubmitted }: ApplyFormPr
       : "",
   );
   const [introduction, setIntroduction] = useState(previous?.introduction ?? "");
-  const [links, setLinks] = useState<string[]>(previous?.portfolioLinks ?? []);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  const setLink = (index: number, value: string) => setLinks((prev) => prev.map((l, i) => (i === index ? value : l)));
-  const removeLink = (index: number) => setLinks((prev) => prev.filter((_, i) => i !== index));
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     if (!projectPositionId) return setError("지원할 포지션을 골라 주세요");
-    const portfolioLinks = links.map((l) => l.trim()).filter((l) => l !== "");
 
     setSubmitting(true);
     try {
       const application = await api<MyApplication>("/applications", {
         method: "POST",
-        body: JSON.stringify({ recruitmentId: recruitment.id, projectPositionId, introduction, portfolioLinks }),
+        body: JSON.stringify({ recruitmentId: recruitment.id, projectPositionId, introduction }),
       });
       onSubmitted(application);
     } catch (err) {
@@ -257,41 +259,6 @@ function ApplyForm({ recruitment, previous, onCancel, onSubmitted }: ApplyFormPr
           className={inputClass}
           placeholder="경험, 할 수 있는 일, 참여 가능한 시간 등을 적어 주세요"
         />
-      </div>
-
-      <div>
-        <p className={labelClass}>포트폴리오 링크 (선택, 최대 {LINKS_MAX}개)</p>
-        <div className="space-y-2">
-          {links.map((link, i) => (
-            <div key={i} className="flex gap-2">
-              <input
-                type="url"
-                value={link}
-                onChange={(e) => setLink(i, e.target.value)}
-                aria-label={`포트폴리오 링크 ${i + 1}`}
-                placeholder="https://github.com/..."
-                className={inputClass}
-              />
-              <button
-                type="button"
-                onClick={() => removeLink(i)}
-                aria-label={`포트폴리오 링크 ${i + 1} 삭제`}
-                className="shrink-0 rounded-lg px-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-        </div>
-        {links.length < LINKS_MAX && (
-          <button
-            type="button"
-            onClick={() => setLinks((prev) => [...prev, ""])}
-            className="mt-2 text-sm font-semibold text-indigo-600 hover:underline"
-          >
-            + 링크 추가
-          </button>
-        )}
       </div>
 
       {previous && (

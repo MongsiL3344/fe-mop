@@ -91,21 +91,6 @@ function ApplicationDetailContent({ id }: { id: string }) {
 
             <h2 className="mt-6 text-sm font-semibold text-slate-500">자기소개</h2>
             <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-slate-800">{application.introduction}</p>
-
-            <h2 className="mt-6 text-sm font-semibold text-slate-500">포트폴리오 링크</h2>
-            {application.portfolioLinks.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-400">링크가 없어요</p>
-            ) : (
-              <ul className="mt-2 space-y-1.5 text-sm">
-                {application.portfolioLinks.map((link) => (
-                  <li key={link}>
-                    <a href={link} target="_blank" rel="noopener noreferrer" className="break-all text-indigo-600 hover:underline">
-                      {link}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
           </section>
         </div>
 
@@ -149,7 +134,10 @@ function ApplicationDetailContent({ id }: { id: string }) {
               </>
             )}
             {applicant.links.length > 0 && (
-              <ul className="mt-4 space-y-1 text-sm">
+              <p className="mt-4 text-xs font-semibold text-slate-500">링크</p>
+            )}
+            {applicant.links.length > 0 && (
+              <ul className="mt-1.5 space-y-1 text-sm">
                 {applicant.links.map((link) => (
                   <li key={link}>
                     <a href={link} target="_blank" rel="noopener noreferrer" className="break-all text-indigo-600 hover:underline">

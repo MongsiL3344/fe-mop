@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { RequireLogin } from "@/components/require-login";
 import { Chip, ErrorText, PageLoading, cardClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
@@ -134,15 +134,17 @@ function ProjectDetailContent({ id }: { id: string }) {
         )}
       </section>
 
-      <ProjectMembers projectId={project.id} />
+      <ProjectMembers projectId={project.id} isLeader={project.leader.id === me?.id} />
     </div>
   );
 }
 
-// 팀원 목록. 프로젝트 팀원만 볼 수 있다(이 화면도 팀원만 열 수 있음)
-function ProjectMembers({ projectId }: { projectId: string }) {
+// 팀원 목록. 프로젝트 팀원만 볼 수 있다(이 화면도 팀원만 열 수 있음). 팀장에게는 팀원마다 추방 버튼이 보인다
+function ProjectMembers({ projectId, isLeader }: { projectId: string; isLeader: boolean }) {
   const [members, setMembers] = useState<ProjectMemberItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<ProjectMemberItem | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     api<{ items: ProjectMemberItem[] }>(`/projects/${projectId}/members`)
@@ -150,11 +152,24 @@ function ProjectMembers({ projectId }: { projectId: string }) {
       .catch((err) => setError(errorMessage(err)));
   }, [projectId]);
 
+  // 추방한 뒤 목록을 다시 불러온다
+  const onRemoved = async (member: ProjectMemberItem) => {
+    setRemoving(null);
+    setNotice(`${member.deleted ? "탈퇴한 사용자" : member.nickname}님을 팀에서 추방했어요.`);
+    try {
+      const res = await api<{ items: ProjectMemberItem[] }>(`/projects/${projectId}/members`);
+      setMembers(res.items);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
   return (
     <section className={cardClass} aria-label="팀원">
       <h2 className="text-lg font-bold">
         팀원 {members && <span className="text-base font-medium text-slate-500">{members.length}명</span>}
       </h2>
+      {notice && <p className="mt-2 text-sm text-emerald-700">{notice}</p>}
       {error ? (
         <ErrorText message={error} />
       ) : !members ? (
@@ -185,10 +200,121 @@ function ProjectMembers({ projectId }: { projectId: string }) {
                   {m.position ? m.position.name : m.role === "LEADER" ? "프로젝트 팀장" : "포지션 없음"} · {formatDate(m.joinedAt)} 합류
                 </p>
               </div>
+              {isLeader && m.role === "MEMBER" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotice(null);
+                    setRemoving(m);
+                  }}
+                  aria-label={`${m.deleted ? "탈퇴한 사용자" : m.nickname} 추방`}
+                  className="shrink-0 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                >
+                  추방
+                </button>
+              )}
             </li>
           ))}
         </ul>
       )}
+      {removing && (
+        <RemoveMemberDialog projectId={projectId} member={removing} onCancel={() => setRemoving(null)} onRemoved={() => onRemoved(removing)} />
+      )}
     </section>
+  );
+}
+
+const REMOVAL_REASON_MAX = 200;
+
+// 추방 확인 창. 사유는 필수(1~200자)이고, 추방된 사람은 이 프로젝트에 다시 지원할 수 없다
+function RemoveMemberDialog({
+  projectId,
+  member,
+  onCancel,
+  onRemoved,
+}: {
+  projectId: string;
+  member: ProjectMemberItem;
+  onCancel: () => void;
+  onRemoved: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const name = member.deleted ? "탈퇴한 사용자" : member.nickname;
+  const length = [...reason.trim()].length;
+
+  // Esc로 닫기
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel, submitting]);
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (length === 0) return setError("추방 사유를 입력해 주세요");
+    if (length > REMOVAL_REASON_MAX) return setError(`추방 사유는 ${REMOVAL_REASON_MAX}자 이하여야 해요`);
+    setSubmitting(true);
+    try {
+      await api(`/projects/${projectId}/members/${member.id}/remove`, {
+        method: "POST",
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      onRemoved();
+    } catch (err) {
+      setError(errorMessage(err));
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-20 flex items-center justify-center bg-slate-900/40 px-4">
+      <form
+        onSubmit={onSubmit}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="remove-member-title"
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+      >
+        <h2 id="remove-member-title" className="text-lg font-bold">
+          {name}님을 팀에서 추방할까요?
+        </h2>
+        <p className="mt-1 text-sm text-slate-500">
+          추방하면 팀원 목록에서 빠지고, 이 프로젝트의 공고에 다시 지원할 수 없어요. 되돌릴 수 없어요.
+        </p>
+        <label htmlFor="removal-reason" className="mt-4 block text-sm font-medium text-slate-700">
+          추방 사유 <span className="text-red-500">*</span>
+        </label>
+        <textarea
+          id="removal-reason"
+          autoFocus
+          rows={3}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="추방된 팀원이 내 지원 내역에서 볼 수 있어요"
+          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+        />
+        <p className={`mt-1 text-right text-xs ${length > REMOVAL_REASON_MAX ? "text-red-600" : "text-slate-400"}`}>
+          {length}/{REMOVAL_REASON_MAX}
+        </p>
+        <ErrorText message={error} />
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" onClick={onCancel} disabled={submitting} className={secondaryButtonClass}>
+            취소
+          </button>
+          <button
+            type="submit"
+            disabled={submitting || length === 0 || length > REMOVAL_REASON_MAX}
+            className="inline-flex items-center justify-center rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? "추방하는 중..." : "추방하기"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
