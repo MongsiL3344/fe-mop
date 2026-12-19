@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "./api";
+import { getSocket } from "./socket";
 import { isProfileComplete, type Me, type UserProfile } from "./types";
 
 type AuthState = {
@@ -49,6 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api("/users/logout", { method: "POST" });
+    // 실시간 통로는 로그인한 사람으로 연결되므로 로그아웃하면 끊는다
+    getSocket().disconnect();
     setMe(null);
     setProfile(null);
   }, []);

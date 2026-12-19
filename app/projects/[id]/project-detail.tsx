@@ -12,6 +12,7 @@ import {
   PURPOSE_LABEL,
   formatDate,
   type Project,
+  type ChatRoomItem,
   type ProjectMemberItem,
   type RecruitmentPage,
   type RecruitmentSummary,
@@ -135,6 +136,7 @@ function ProjectDetailContent({ id }: { id: string }) {
       </section>
 
       <ProjectMembers projectId={project.id} isLeader={project.leader.id === me?.id} />
+      <TeamChatLink projectId={project.id} />
     </div>
   );
 }
@@ -219,6 +221,34 @@ function ProjectMembers({ projectId, isLeader }: { projectId: string; isLeader: 
       )}
       {removing && (
         <RemoveMemberDialog projectId={projectId} member={removing} onCancel={() => setRemoving(null)} onRemoved={() => onRemoved(removing)} />
+      )}
+    </section>
+  );
+}
+
+// 팀 대화방으로 가는 버튼. 대화방은 첫 공고를 올릴 때 생기므로, 아직 없으면 안내만 보여 준다
+function TeamChatLink({ projectId }: { projectId: string }) {
+  const [roomId, setRoomId] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    api<{ items: ChatRoomItem[] }>("/chats")
+      .then((res) => setRoomId(res.items.find((r) => r.project.id === projectId)?.id ?? null))
+      .catch(() => setRoomId(null));
+  }, [projectId]);
+
+  if (roomId === undefined) return null;
+  return (
+    <section className={`${cardClass} flex flex-wrap items-center justify-between gap-3`} aria-label="팀 채팅">
+      <div>
+        <h2 className="text-lg font-bold">팀 채팅</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          {roomId ? "팀원들과 대화할 수 있어요. 새 팀원은 합류한 뒤의 대화부터 봐요." : "첫 공고를 올리면 팀 대화방이 생겨요."}
+        </p>
+      </div>
+      {roomId && (
+        <Link href={`/chats/${roomId}`} className={primaryButtonClass}>
+          대화방 열기
+        </Link>
       )}
     </section>
   );

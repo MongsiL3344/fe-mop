@@ -241,3 +241,32 @@ export type UserProfile = {
 // 프로필 완성 조건(서버와 같음): 닉네임·한 줄 소개·링크 1개 이상·관심 포지션 1개 이상·기술 스택 1개 이상
 export const isProfileComplete = (p: UserProfile | null) =>
   p !== null && p.nickname !== "" && !!p.introduction && p.links.length > 0 && p.positions.length > 0 && p.techStacks.length > 0;
+
+// 대화 메시지(GET /chats/:id/messages, 실시간 "chat:message"). 시스템 메시지(합류·퇴장 안내)는 sender가 null
+export type ChatMessage = {
+  id: string;
+  roomId: string;
+  type: "TEXT" | "SYSTEM";
+  content: string;
+  createdAt: string;
+  sender: { id: string; nickname: string; deleted: boolean } | null;
+};
+
+// 내 대화방 목록의 한 줄(GET /chats)
+export type ChatRoomItem = {
+  id: string;
+  project: { id: string; name: string };
+  memberCount: number;
+  lastMessage: ChatMessage | null;
+};
+
+// 대화방 정보와 현재 참여자(GET /chats/:id)
+export type ChatRoomDetail = {
+  id: string;
+  project: { id: string; name: string };
+  members: { id: string; nickname: string; deleted: boolean; role: "LEADER" | "MEMBER" }[];
+};
+
+// 대화 메시지 규칙(서버와 같음): 한글·영어·숫자·키보드 기호·띄어쓰기·줄바꿈만, 1~1000자
+export const CHAT_MESSAGE_MAX = 1000;
+export const CHAT_ALLOWED = /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 \n!-/:-@[-`{-~]*$/;
